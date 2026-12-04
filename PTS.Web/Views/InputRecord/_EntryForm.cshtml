@@ -1,0 +1,239 @@
+@model LineInRecordEntryViewModel
+@{
+    var isEditing = Model.LineInRecordId != 0;
+}
+
+<div class="form-shell wide">
+    <div class="form-head">
+        <div class="fh-icon"><i class="fa-solid fa-arrow-right-to-bracket"></i></div>
+        <div>
+            <h2>@(isEditing ? "Edit input recorder" : "Add input recorder")</h2>
+            <p>Choose the purchase order, factory and line, then enter the plan quantity.</p>
+        </div>
+        <button type="button" class="modal-x" data-bs-dismiss="modal" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <form method="post" id="lineInForm" class="js-once">
+        <div class="form-body">
+            @if (!string.IsNullOrEmpty(Model.ContinuingFrom))
+            {
+                <div class="alert alert-info py-2"><i class="fa-solid fa-calendar-plus"></i> Moving the unfinished quantity from <b>@Model.ContinuingFrom</b> to the next production day: <b>@Model.Qty</b> pieces are not done yet. Check the date and save. What you move is taken off the <b>@Model.ContinuingFrom</b> record.</div>
+            }
+            <input type="hidden" asp-for="LineInRecordId" />
+            <input type="hidden" asp-for="MoveFromRecordId" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+
+            <div class="form-section">
+                <div class="form-section-title"><span class="step">1</span> Where is it going?</div>
+                <div class="row">
+                    <div class="col-md-6 field">
+                        <label>Purchase order <span class="req">*</span></label>
+                        <input type="text" id="poSearch" class="form-control" list="poList" placeholder="Type a PO number or style..." autocomplete="off" />
+                        <datalist id="poList"></datalist>
+                        <select id="poSelect" asp-for="PurchaseOrderId" class="d-none" tabindex="-1">
+                            <option value="">Choose a purchase order...</option>
+                            @foreach (var po in Model.PurchaseOrderOptions)
+                            {
+                                <option value="@po.PurchaseOrderId">@po.PONumber - @po.StyleCode @(string.IsNullOrEmpty(po.ColorCode) ? "" : "/ " + po.ColorCode)</option>
+                            }
+                        </select>
+                        <span class="hint">Start typing - matching purchase orders appear. Pick one from the list.</span>
+                        <span asp-validation-for="PurchaseOrderId" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-3 field">
+                        <label>Factory @if (!Model.FactoryLocked) {<span class="req">*</span>}</label>
+                        @if (Model.FactoryLocked)
+                        {
+                            var mine = Model.FactoryOptions.FirstOrDefault();
+                            <input type="text" class="form-control" value="@mine?.FactoryName" readonly />
+                            <input type="hidden" id="factorySelect" name="FactoryId" value="@Model.FactoryId" />
+                            <span class="hint">Your factory.</span>
+                        }
+                        else
+                        {
+                            <select id="factorySelect" asp-for="FactoryId" class="form-select">
+                                <option value="">Choose a factory...</option>
+                                @foreach (var f in Model.FactoryOptions)
+                                {
+                                    <option value="@f.FactoryId">@f.FactoryName</option>
+                                }
+                            </select>
+                            <span asp-validation-for="FactoryId" class="text-danger small"></span>
+                        }
+                    </div>
+                    <div class="col-md-3 field">
+                        <label>Line <span class="req">*</span></label>
+                        <select id="lineSelect" asp-for="LineNo" class="form-select" data-selected="@Model.LineNo">
+                            <option value="">Choose a line...</option>
+                        </select>
+                        <span class="hint">Pick a factory first.</span>
+                        <span asp-validation-for="LineNo" class="text-danger small"></span>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-4 field">
+                        <label asp-for="RecordedDate">Date <span class="req">*</span></label>
+                        <input asp-for="RecordedDate" type="date" class="form-control" value="@Model.RecordedDate.ToString("yyyy-MM-dd")" min="@(isEditing ? null : DateTime.Today.ToString("yyyy-MM-dd"))" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="form-section-title"><span class="step">2</span> Plan quantity</div>
+                @if (isEditing)
+                {
+                    <div class="line-hint"><i class="fa-solid fa-circle-info mt-1"></i><span><b>Plan qty</b> shows what is saved now. Change it to the new total and save.</span></div>
+                }
+
+                <div id="specialBanner" class="alert alert-info py-2" style="display:none;">
+                    <i class="fa-solid fa-circle-info"></i> This is a POUCH/COMPONENT line - quantities here are not checked against the PO balance.
+                </div>
+
+                <div class="data-card" style="box-shadow:none;">
+                    <table class="data-table size-entry" id="qtyTable" style="display:none">
+                        <thead>
+                            <tr><th class="num">PO qty</th><th class="num">Used so far</th><th class="num">Available</th><th class="num">Plan qty</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="num" id="poQty"></td>
+                                <td class="num" id="usedQty"></td>
+                                <td class="num" id="availQty"></td>
+                                <td class="num"><input type="number" id="qtyInput" class="form-control form-control-sm" /></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <input type="hidden" id="qtyTotal" name="Qty" value="@Model.Qty" />
+                    <div id="qtyEmpty" class="size-empty">
+                        <i class="fa-solid fa-hand-pointer d-block mb-2" style="font-size:1.5rem;color:#c7cbe0"></i>
+                        Choose a purchase order and a line to enter the quantity.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save recorder</button>
+            <a asp-action="Index" class="btn btn-outline-secondary js-cancel">Cancel</a>
+            <span class="spacer"></span>
+            <span class="note"><span style="color:#e11d48">*</span> required</span>
+        </div>
+    </form>
+</div>
+
+<script>
+    (function () {
+        var factoryOptions = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.FactoryOptions));
+        var poSelect = document.getElementById("poSelect");
+        var factorySelect = document.getElementById("factorySelect");
+        var lineSelect = document.getElementById("lineSelect");
+        var specialBanner = document.getElementById("specialBanner");
+
+        // type-to-search purchase order: the visible box suggests matches, the hidden select keeps the chosen id
+        var poSearch = document.getElementById("poSearch");
+        var poList = document.getElementById("poList");
+        Array.prototype.forEach.call(poSelect.options, function (o) {
+            if (!o.value) return;
+            var d = document.createElement("option");
+            d.value = o.textContent.trim();
+            poList.appendChild(d);
+        });
+        function currentPoText() {
+            var o = poSelect.options[poSelect.selectedIndex];
+            return o && o.value ? o.textContent.trim() : "";
+        }
+        poSearch.value = currentPoText();
+        poSearch.addEventListener("input", function () {
+            var v = poSearch.value.trim().toLowerCase();
+            var found = "";
+            Array.prototype.forEach.call(poSelect.options, function (o) {
+                if (o.value && o.textContent.trim().toLowerCase() === v) found = o.value;
+            });
+            if (poSelect.value !== found) { poSelect.value = found; loadContext(); }
+        });
+        poSearch.addEventListener("blur", function () {
+            if (!poSelect.value) poSearch.value = "";   // nothing picked from the list - clear the half-typed text
+        });
+
+        function populateLines() {
+            var factory = factoryOptions.find(function (f) { return f.FactoryId == factorySelect.value; });
+            lineSelect.innerHTML = '<option value="">Choose a line...</option>';
+            if (!factory) return;
+            factory.Lines.forEach(function (l) {
+                var opt = document.createElement("option");
+                opt.value = l;
+                opt.textContent = l;
+                lineSelect.appendChild(opt);
+            });
+        }
+
+        var recordId = @Model.LineInRecordId;      // 0 = adding a new record
+
+        // "Move to next day": starts from the unfinished quantity. It comes off the earlier record on save, so on the
+        // same PO it frees up that much balance
+        var carryOver = @Html.Raw(Model.MoveFromRecordId is null ? "null" : System.Text.Json.JsonSerializer.Serialize(new
+        {
+            po = Model.PurchaseOrderId,
+            qty = Model.Qty
+        }));
+
+        var qtyTable = document.getElementById("qtyTable");
+        var qtyEmpty = document.getElementById("qtyEmpty");
+        var qtyInput = document.getElementById("qtyInput");
+        var qtyTotal = document.getElementById("qtyTotal");
+        var typed = carryOver ? null : (qtyTotal.value > 0 ? qtyTotal.value : null);   // saved quantity (edit) or kept after a failed save
+
+        function updateTotal() {
+            qtyTotal.value = Math.max(0, parseInt(qtyInput.value, 10) || 0);
+        }
+        qtyInput.addEventListener("input", updateTotal);
+        qtyInput.addEventListener("focus", function () { qtyInput.select(); });
+
+        function loadContext() {
+            qtyTable.style.display = "none";
+            qtyEmpty.style.display = "block";
+            qtyTotal.value = 0;
+            if (!poSelect.value || !lineSelect.value) return;
+            var url = "/LineInRecord/Context?purchaseOrderId=" + poSelect.value + "&lineNo=" + encodeURIComponent(lineSelect.value) + "&recordId=" + recordId;
+            fetch(url).then(function (r) { return r.json(); }).then(function (ctx) {
+                specialBanner.style.display = ctx.isSpecialLine ? "block" : "none";
+                qtyEmpty.style.display = "none";
+                qtyTable.style.display = "";
+
+                var available = ctx.poQty - ctx.usedQty;
+                var moving = carryOver && carryOver.po == poSelect.value ? carryOver.qty : 0;
+
+                document.getElementById("poQty").textContent = ctx.poQty;
+                document.getElementById("usedQty").textContent = ctx.usedQty;
+                var availTd = document.getElementById("availQty");
+                availTd.textContent = available;
+                availTd.className = "num " + (available > 0 ? "avail-ok" : "avail-zero");
+
+                qtyInput.min = "0";
+                if (ctx.isSpecialLine) qtyInput.removeAttribute("max");
+                else qtyInput.max = String(available + moving);
+                qtyInput.value = typed !== null ? typed : (carryOver ? carryOver.qty : 0);
+                typed = null;
+                updateTotal();
+            });
+        }
+
+        factorySelect.addEventListener("change", function () { populateLines(); loadContext(); });
+        lineSelect.addEventListener("change", loadContext);
+        poSelect.addEventListener("change", loadContext);
+
+        populateLines();
+        // fill in the saved line. Its name can differ from the factory's line list (capitals, spaces, or a line since
+        // removed), so match loosely and keep the saved name as a choice; without a line no quantity is shown
+        var saved = lineSelect.dataset.selected;
+        if (saved) {
+            var match = Array.prototype.find.call(lineSelect.options, function (o) {
+                return o.value.trim().toLowerCase() === saved.trim().toLowerCase();
+            });
+            if (match) { match.value = saved; }
+            else { lineSelect.add(new Option(saved, saved)); }
+            lineSelect.value = saved;
+        }
+        loadContext();
+    })();
+</script>

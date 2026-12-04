@@ -1,0 +1,106 @@
+﻿@model PTS.Web.ViewModels.LoginViewModel
+@{
+    ViewData["Title"] = "Log in";
+    Layout = "_Layout";
+}
+
+<link rel="stylesheet" href="~/css/login.css" asp-append-version="true" />
+
+<div class="lg-page">
+    <div class="lg-bg" aria-hidden="true"></div>
+    <div class="lg-shade" aria-hidden="true"></div>
+    <span class="lg-orb a" aria-hidden="true"></span><span class="lg-orb b" aria-hidden="true"></span>
+
+    <!-- a golden thread that keeps stitching across the page -->
+    <svg class="lg-thread" viewBox="0 0 1440 220" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M-20 150 C 200 60, 380 210, 620 120 S 1040 40, 1460 140" fill="none" stroke="rgba(255,212,94,.9)" stroke-width="2.5" stroke-dasharray="10 10" stroke-linecap="round" />
+    </svg>
+
+    <div class="lg-wrap">
+        <!-- sign in card -->
+        <section class="lg-card">
+            <div class="lg-brand">
+                <div class="lg-logo"><img src="~/images/logo.png" alt="Concord Apparel logo" /></div>
+                <div><b>ApparelPTS</b><small>Production Tracking System</small></div>
+            </div>
+
+            <h1 class="lg-hello">Welcome back</h1>
+            <p class="lg-sub">Sign in to continue to the Production Tracking System.</p>
+
+            <form asp-controller="Account" asp-action="Login" method="post" id="loginForm" novalidate>
+                <input type="hidden" asp-for="ReturnUrl" />
+                <div asp-validation-summary="ModelOnly" class="lg-alert" role="alert"></div>
+
+                <div class="lg-field">
+                    <i class="lead fa-regular fa-user"></i>
+                    <input asp-for="Email" class="form-control" placeholder="Username" autofocus autocomplete="username" autocapitalize="none" spellcheck="false" />
+                    <label asp-for="Email">Username</label>
+                    <span asp-validation-for="Email" class="lg-err"></span>
+                </div>
+
+                <div class="lg-field">
+                    <i class="lead fa-solid fa-lock"></i>
+                    <input asp-for="Password" class="form-control" placeholder="Password" autocomplete="current-password" />
+                    <label asp-for="Password">Password</label>
+                    <button type="button" class="lg-eye" id="pwToggle" aria-label="Show password" tabindex="-1"><i class="fa-regular fa-eye"></i></button>
+                    <span asp-validation-for="Password" class="lg-err"></span>
+                </div>
+
+                <div class="lg-caps" id="capsNote"><i class="fa-solid fa-arrow-up"></i> Caps Lock is on</div>
+
+                <div class="lg-opts">
+                    <label class="lg-check" for="rememberMe">
+                        <input asp-for="RememberMe" id="rememberMe" /> Remember me
+                    </label>
+                </div>
+
+                <button type="submit" class="lg-btn" id="loginBtn">
+                    <span class="txt">Sign in <i class="fa-solid fa-arrow-right ms-1"></i></span>
+                    <span class="spin"><i class="fa-solid fa-circle-notch fa-spin"></i> Signing in...</span>
+                </button>
+            </form>
+
+            <div class="lg-foot"><i class="fa-solid fa-shield-halved"></i>Secure sign-in &middot; Concord Apparel</div>
+        </section>
+
+        <!-- story -->
+        <section class="lg-story">
+            <span class="lg-chip"><i class="fa-solid fa-scissors"></i> Cut &middot; Sew &middot; QC &middot; Pack &middot; Ship</span>
+            <h2>Every line. Every hour.<br /><span>One clear view.</span></h2>
+            <p>Real-time production tracking for the people who make it happen.</p>
+            <ul class="lg-feats">
+                <li><i class="fa-solid fa-gauge-high"></i><span><b>Efficiency</b>by line, by hour</span></li>
+                <li><i class="fa-solid fa-triangle-exclamation"></i><span><b>Lost output</b>found early</span></li>
+                <li><i class="fa-solid fa-chart-pie"></i><span><b>Dashboards</b>MD, manager, supervisor</span></li>
+            </ul>
+        </section>
+    </div>
+
+    <div class="lg-power"><i class="fa-solid fa-code"></i> Powered by <b>Concord IT Team</b></div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var pw = document.getElementById("Password"), eye = document.getElementById("pwToggle"),
+                caps = document.getElementById("capsNote"), form = document.getElementById("loginForm"),
+                btn = document.getElementById("loginBtn");
+            if (eye && pw) eye.addEventListener("click", function () {
+                var show = pw.type === "password";
+                pw.type = show ? "text" : "password";
+                eye.innerHTML = '<i class="fa-regular ' + (show ? "fa-eye-slash" : "fa-eye") + '"></i>';
+                eye.setAttribute("aria-label", show ? "Hide password" : "Show password");
+                pw.focus();
+            });
+            function capsCheck(e) { if (caps && e.getModifierState) caps.classList.toggle("on", e.getModifierState("CapsLock")); }
+            if (pw) { pw.addEventListener("keydown", capsCheck); pw.addEventListener("keyup", capsCheck); pw.addEventListener("blur", function () { caps.classList.remove("on"); }); }
+            // show the spinner only when the form is valid and really being sent
+            if (form) form.addEventListener("submit", function () {
+                setTimeout(function () {
+                    if (!form.querySelector(".input-validation-error")) btn.classList.add("busy");
+                }, 0);
+            });
+        })();
+    </script>
+}

@@ -1,0 +1,52 @@
+@model PTS.Web.ViewModels.CreateUserViewModel
+@{
+    ViewData["Title"] = "New user";
+}
+<div class="card-panel" style="max-width:480px;">
+    <form asp-action="Create" method="post">
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+        <div class="mb-3">
+            <label asp-for="DisplayName" class="form-label"></label>
+            <input asp-for="DisplayName" class="form-control" />
+            <span asp-validation-for="DisplayName" class="text-danger small"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Email" class="form-label"></label>
+            <input asp-for="Email" class="form-control" />
+            <span asp-validation-for="Email" class="text-danger small"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Password" class="form-label"></label>
+            <input asp-for="Password" class="form-control" />
+            <span asp-validation-for="Password" class="text-danger small"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Role" class="form-label"></label>
+            <select asp-for="Role" class="form-select" asp-items="@(Model.AvailableRoles.Select(r => new SelectListItem(PTS.Web.Models.Roles.Display(r), r)))">
+                <option value="">Select a role</option>
+            </select>
+            <span asp-validation-for="Role" class="text-danger small"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="DepartmentId" class="form-label">Department</label>
+            <select asp-for="DepartmentId" class="form-select" asp-items="Model.DepartmentItems">
+                <option value="">No department</option>
+            </select>
+            <div class="form-text">Add departments under Administration &gt; Departments.</div>
+        </div>
+        <div class="mb-3">
+            <label asp-for="FactoryId" class="form-label">Factory</label>
+            <select asp-for="FactoryId" class="form-select" asp-items="Model.FactoryItems">
+                <option value="">Not tied to one factory</option>
+            </select>
+            <div class="form-text">Recorder screens use this factory automatically for this user.</div>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Create user</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

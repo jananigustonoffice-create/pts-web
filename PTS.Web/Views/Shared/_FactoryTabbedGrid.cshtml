@@ -1,0 +1,39 @@
+@model List<ForecastFactoryGroupViewModel>
+@if (!Model.Any())
+{
+    <div class="card-panel text-muted text-center py-4">No data for this date.</div>
+}
+else
+{
+    <div class="d-flex gap-2 mb-3 flex-wrap" id="factoryTabs">
+        @for (var i = 0; i < Model.Count; i++)
+        {
+            <button type="button" class="btn btn-sm @(i == 0 ? "btn-primary" : "btn-outline-secondary") tab-btn" data-tab="tab-@i">@Model[i].FactoryName</button>
+        }
+    </div>
+    @for (var i = 0; i < Model.Count; i++)
+    {
+        <div class="card-panel p-0 tab-panel" id="tab-@i" style="display:@(i == 0 ? "block" : "none")">
+            <table class="table-modern">
+                <thead><tr><th>Style</th><th>Line</th><th>Forecast</th></tr></thead>
+                <tbody>
+                    @foreach (var row in Model[i].Rows)
+                    {
+                        <tr><td>@row.StyleCode</td><td>@row.LineNo</td><td>@row.ForecastQty</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+<script>
+    document.querySelectorAll("#factoryTabs .tab-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            document.querySelectorAll(".tab-panel").forEach(function (p) { p.style.display = "none"; });
+            document.querySelectorAll("#factoryTabs .tab-btn").forEach(function (b) { b.className = "btn btn-sm btn-outline-secondary tab-btn"; });
+            document.getElementById(btn.dataset.tab).style.display = "block";
+            btn.className = "btn btn-sm btn-primary tab-btn";
+        });
+    });
+</script>

@@ -1,0 +1,124 @@
+@model ReportPageViewModel
+@{
+    ViewData["Title"] = "Defect Report";
+    var selectedFactory = Model.FactoryOptions.FirstOrDefault(f => f.FactoryId == Model.FactoryId);
+    var day = Model.Date.Date;
+    string DayLink(int add) => day.AddDays(add).ToString("yyyy-MM-dd");
+
+    var totalIn = Model.Rows.Sum(r => r.LineIn);
+    var totalOut = Model.Rows.Sum(r => r.QCOut);
+    var gap = totalIn - totalOut;
+    var withReason = Model.Rows.Count(r => !string.IsNullOrWhiteSpace(r.Reason));
+    var maxCount = Math.Max(1, Model.Rows.Select(r => Math.Max(r.LineIn, r.QCOut)).DefaultIfEmpty(1).Max());
+}
+
+<div class="data-toolbar">
+    <form method="get" id="reportForm" class="date-nav">
+        <a asp-action="Index" asp-route-date="@DayLink(-1)" asp-route-factoryId="@Model.FactoryId" asp-route-lineNo="@Model.LineNo" class="dn-arrow" title="Previous day" aria-label="Previous day"><i class="fa-solid fa-chevron-left"></i></a>
+        <label class="dn-date" title="Click to pick another date">
+            <i class="fa-regular fa-calendar-days"></i>
+            <span><small>@day.ToString("dddd")@(day == DateTime.Today ? " - TODAY" : "")</small><b>@day.ToString("dd MMM yyyy")</b></span>
+            <input type="date" name="date" value="@day.ToString("yyyy-MM-dd")" onchange="this.form.submit()" />
+        </label>
+        <a asp-action="Index" asp-route-date="@DayLink(1)" asp-route-factoryId="@Model.FactoryId" asp-route-lineNo="@Model.LineNo" class="dn-arrow" title="Next day" aria-label="Next day"><i class="fa-solid fa-chevron-right"></i></a>
+
+        <select name="factoryId" class="form-select dr-select" onchange="this.form.submit()" aria-label="Factory">
+            <option value="">Factory</option>
+            @foreach (var f in Model.FactoryOptions)
+            {
+                <option value="@f.FactoryId" selected="@(f.FactoryId == Model.FactoryId)">@f.FactoryName</option>
+            }
+        </select>
+        <select name="lineNo" class="form-select dr-select" onchange="this.form.submit()" aria-label="Line" disabled="@(selectedFactory is null)">
+            <option value="">Line</option>
+            @if (selectedFactory is not null)
+            {
+                foreach (var l in selectedFactory.Lines)
+                {
+                    <option value="@l" selected="@(l == Model.LineNo)">@l</option>
+                }
+            }
+        </select>
+        <select name="purchaseOrderId" class="form-select dr-select dr-po" onchange="this.form.submit()" aria-label="Purchase order" disabled="@(!Model.PurchaseOrderOptions.Any())">
+            <option value="">Purchase order</option>
+            @foreach (var po in Model.PurchaseOrderOptions)
+            {
+                <option value="@po.PurchaseOrderId" selected="@(po.PurchaseOrderId == Model.PurchaseOrderId)">@po.PONumber - @po.StyleCode / @po.ColorCode</option>
+            }
+        </select>
+    </form>
+    @if (Model.PurchaseOrderId.HasValue)
+    {
+        <a class="btn-excel ms-auto" asp-action="Export" asp-route-date="@day.ToString("yyyy-MM-dd")" asp-route-factoryId="@Model.FactoryId" asp-route-lineNo="@Model.LineNo" asp-route-purchaseOrderId="@Model.PurchaseOrderId"><i class="fa-solid fa-file-excel"></i> Export to Excel</a>
+    }
+</div>
+
+@if (Model.PurchaseOrderId.HasValue)
+{
+    <div class="dr-head">
+        <span class="dr-chip"><i class="fa-regular fa-building"></i> @Model.FactoryName</span>
+        <span class="dr-chip"><i class="fa-solid fa-grip-lines"></i> Line @Model.LineNo</span>
+        <span class="dr-chip"><i class="fa-solid fa-shirt"></i> @Model.StyleCode</span>
+        <span class="dr-chip"><i class="fa-solid fa-palette"></i> @Model.ColorCode</span>
+    </div>
+
+    <div class="summary-row">
+        <div class="summary-tile"><div class="st-icon"><i class="fa-solid fa-arrow-right-to-bracket"></i></div><div><div class="st-value">@totalIn</div><div class="st-label">Line out</div></div></div>
+        <div class="summary-tile green"><div class="st-icon"><i class="fa-solid fa-circle-check"></i></div><div><div class="st-value">@totalOut</div><div class="st-label">QC out</div></div></div>
+        <div class="summary-tile @(gap > 0 ? "amber" : "teal")"><div class="st-icon"><i class="fa-solid fa-scale-unbalanced"></i></div><div><div class="st-value">@gap</div><div class="st-label">Not passed (line in - QC out)</div></div></div>
+        <div class="summary-tile teal"><div class="st-icon"><i class="fa-solid fa-clock"></i></div><div><div class="st-value">@Model.Rows.Count</div><div class="st-label">Hours recorded (@withReason with reason)</div></div></div>
+    </div>
+
+    <div class="data-card p-0">
+        <table class="table-modern dr-table">
+            <thead><tr><th style="width:90px">Hour</th><th>Line out</th><th>QC out</th><th>Not passed</th><th>Reason</th><th>Entered by</th></tr></thead>
+            <tbody>
+                @foreach (var r in Model.Rows)
+                {
+                    var diff = r.LineIn - r.QCOut;
+                    <tr>
+                        <td><span class="dr-hour">H@(r.Hour)</span></td>
+                        <td><div class="dr-bar"><i style="width:@(r.LineIn * 100 / maxCount)%"></i><b>@r.LineIn</b></div></td>
+                        <td><div class="dr-bar ok"><i style="width:@(r.QCOut * 100 / maxCount)%"></i><b>@r.QCOut</b></div></td>
+                        <td>@if (diff > 0) { <span class="dr-gap bad">@diff</span> } else { <span class="dr-gap good">0</span> }</td>
+                        <td>@if (!string.IsNullOrWhiteSpace(r.Reason)) { <span class="dr-reason"><i class="fa-solid fa-triangle-exclamation"></i> @r.Reason</span> } else { <span class="text-muted">-</span> }</td>
+                        <td><span class="dr-user"><i class="fa-regular fa-user"></i> @r.EnteredBy</span></td>
+                    </tr>
+                }
+                @if (!Model.Rows.Any())
+                {
+                    <tr><td colspan="6"><div class="empty-state"><i class="fa-regular fa-folder-open"></i><strong>No hourly records</strong>Nothing was entered for this selection.</div></td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+else
+{
+    <div class="data-card">
+        <div class="empty-state">
+            <i class="fa-solid fa-magnifying-glass-chart"></i>
+            <strong>Choose what to look at</strong>
+            Pick a date, then a factory, a line and a purchase order from the bar above to see its hourly defect report.
+        </div>
+    </div>
+}
+
+<style>
+    .dr-select { width: auto; min-width: 150px; border-radius: 12px; height: 44px; font-weight: 600; }
+    .dr-po { min-width: 260px; }
+    .dr-head { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .9rem; }
+    .dr-chip { display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .85rem; border-radius: 999px; background: #fff; border: 1px solid var(--border-soft); font-weight: 700; font-size: .85rem; color: var(--ink-700); }
+    .dr-chip i { color: var(--brand-600); }
+    .dr-hour { display: inline-grid; place-items: center; min-width: 46px; height: 32px; padding: 0 .6rem; border-radius: 10px; font-weight: 800; color: #fff; background: linear-gradient(135deg, var(--brand-600), var(--brand-400)); }
+    .dr-bar { position: relative; height: 30px; min-width: 150px; border-radius: 9px; background: #eef1f6; overflow: hidden; }
+    .dr-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #93a5ff, #c3cdff); border-radius: 9px; }
+    .dr-bar.ok i { background: linear-gradient(90deg, #34d399, #a7f0cf); }
+    .dr-bar b { position: relative; display: block; line-height: 30px; padding-left: .7rem; font-weight: 800; color: #1f2a44; }
+    .dr-gap { display: inline-grid; place-items: center; min-width: 38px; height: 28px; padding: 0 .5rem; border-radius: 999px; font-weight: 800; font-size: .85rem; }
+    .dr-gap.bad { background: #fee2e2; color: #b91c1c; }
+    .dr-gap.good { background: #dcfce7; color: #166534; }
+    .dr-reason { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .7rem; border-radius: 10px; background: #fff4e0; color: #8f5c00; font-weight: 700; font-size: .82rem; border: 1px solid #f5d79a; }
+    .dr-user { color: var(--ink-500, #64748b); font-size: .88rem; }
+    .dr-table td { vertical-align: middle; }
+</style>

@@ -1,0 +1,134 @@
+@model ReasonListViewModel
+@{
+    ViewData["Title"] = "Reasons";
+
+    var canEdit = (await Access.CanAsync(User, "Reason", ScreenRight.Edit));
+    var hasQuery = !string.IsNullOrWhiteSpace(Model.Query);
+    var hasDept = !string.IsNullOrWhiteSpace(Model.Department);
+    var from = Model.ShownCount == 0 ? 0 : (Model.Page - 1) * Model.PageSize + 1;
+    var to = Math.Min(Model.Page * Model.PageSize, Model.ShownCount);
+    // page numbers to show: first, last, and two either side of the current page
+    var pages = Enumerable.Range(1, Model.TotalPages).Where(p => p == 1 || p == Model.TotalPages || Math.Abs(p - Model.Page) <= 2).ToList();
+}
+
+<div class="page-toolbar">
+    <form method="get" class="d-flex gap-2">
+        @if (hasDept)
+        {
+            <input type="hidden" name="department" value="@Model.Department" />
+        }
+        <input type="hidden" name="pageSize" value="@Model.PageSize" />
+        <div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input type="text" name="q" value="@Model.Query" class="form-control" placeholder="Search reason or department..." /></div>
+        <button type="submit" class="btn btn-primary">Search</button>
+        @if (hasQuery)
+        {
+            <a asp-action="Index" asp-route-department="@Model.Department" class="btn btn-outline-secondary">Clear</a>
+        }
+    </form>
+    @if (canEdit)
+    {
+        <a asp-action="Create" class="btn btn-primary ms-auto" data-form-modal data-modal-size="lg"><i class="fa-solid fa-plus"></i> Add reason</a>
+    }
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success">@success</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+<div class="summary-row">
+    <div class="summary-tile"><div class="st-icon"><i class="fa-solid fa-comment-dots"></i></div><div><div class="st-value">@Model.AllCount</div><div class="st-label">@(hasQuery ? "Reasons found" : "Reasons")</div></div></div>
+    <div class="summary-tile green"><div class="st-icon"><i class="fa-solid fa-sitemap"></i></div><div><div class="st-value">@Model.Tabs.Count</div><div class="st-label">Departments</div></div></div>
+</div>
+
+<div class="region-tabs buyer-tabs" role="tablist" aria-label="Show reasons by department">
+    <a asp-action="Index" asp-route-q="@Model.Query" class="rt @(hasDept ? "" : "active")" role="tab"><i class="fa-solid fa-layer-group"></i> All departments <span>@Model.AllCount</span></a>
+    @foreach (var t in Model.Tabs)
+    {
+        var active = hasDept && string.Equals(Model.Department, t.Department, StringComparison.OrdinalIgnoreCase);
+        <a asp-action="Index" asp-route-q="@Model.Query" asp-route-department="@t.Department" class="rt @(active ? "active" : "")" role="tab"><i class="fa-solid fa-sitemap"></i> @t.Department <span>@t.Count</span></a>
+    }
+</div>
+
+<p class="list-hint">
+    <i class="fa-solid fa-circle-info"></i>
+    <span>These reasons appear when a line's hourly QC-out is below the target. Add the reasons your lines usually give.</span>
+</p>
+
+@if (!Model.Items.Any())
+{
+    <div class="data-card">
+        <div class="empty-state"><i class="fa-regular fa-folder-open"></i><strong>No reasons yet</strong>Click <b>Add reason</b> to create the first one, for example "Machine breakdown" in the MAINTENANCE department.</div>
+    </div>
+}
+else
+{
+    <div class="data-card">
+        <table class="data-table style-table">
+            <thead>
+                <tr>
+                    <th>Reason</th>
+                    <th>Department</th>
+                    @if (canEdit)
+                    {
+                        <th style="width:200px"></th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model.Items)
+                {
+                    <tr>
+                        <td><div class="stl-code">@r.Reason</div></td>
+                        <td><span class="pill pill-style">@r.Department</span></td>
+                        @if (canEdit)
+                        {
+                            <td>
+                                <div class="row-actions">
+                                    <a asp-action="Edit" asp-route-id="@r.DepartmentReasonId" class="fc-btn" data-form-modal data-modal-size="lg"><i class="fa-solid fa-pen"></i> Edit</a>
+                                    @if (await Access.CanAsync(User, "Reason", ScreenRight.Delete))
+                                    {
+                                        <form asp-action="Delete" asp-route-id="@r.DepartmentReasonId" method="post" onsubmit="return confirm('Delete this reason? This cannot be undone.');">
+                                            <button type="submit" class="fc-btn danger"><i class="fa-solid fa-trash-can"></i> Delete</button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="lpager">
+            <div class="lp-info">Showing <b>@from</b>-<b>@to</b> of <b>@Model.ShownCount</b></div>
+            <nav class="lp-pages" aria-label="Pages">
+                <a class="pg @(Model.Page <= 1 ? "disabled" : "")" asp-action="Index" asp-route-q="@Model.Query" asp-route-department="@Model.Department" asp-route-pageSize="@Model.PageSize" asp-route-page="@(Model.Page - 1)" aria-label="Previous page"><i class="fa-solid fa-chevron-left"></i></a>
+                @{ var last = 0; }
+                @foreach (var p in pages)
+                {
+                    if (last != 0 && p - last > 1) { <span class="pg gap">...</span> }
+                    <a class="pg @(p == Model.Page ? "active" : "")" asp-action="Index" asp-route-q="@Model.Query" asp-route-department="@Model.Department" asp-route-pageSize="@Model.PageSize" asp-route-page="@p">@p</a>
+                    last = p;
+                }
+                <a class="pg @(Model.Page >= Model.TotalPages ? "disabled" : "")" asp-action="Index" asp-route-q="@Model.Query" asp-route-department="@Model.Department" asp-route-pageSize="@Model.PageSize" asp-route-page="@(Model.Page + 1)" aria-label="Next page"><i class="fa-solid fa-chevron-right"></i></a>
+            </nav>
+            <form method="get" class="lp-size">
+                <input type="hidden" name="q" value="@Model.Query" />
+                <input type="hidden" name="department" value="@Model.Department" />
+                <label>Rows
+                    <select name="pageSize" onchange="this.form.submit()">
+                        @foreach (var s in new[] { 10, 25, 50, 100 })
+                        {
+                            <option value="@s" selected="@(s == Model.PageSize)">@s</option>
+                        }
+                    </select>
+                </label>
+            </form>
+        </div>
+    </div>
+}

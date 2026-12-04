@@ -1,0 +1,53 @@
+/* ===========================================================
+   3D look for the dashboard (Views/Home/Index.cshtml). Pure CSS + dashboard3d.js (mouse tilt).
+   Remove the <link> and <script> in that view to undo it.
+   =========================================================== */
+.mg-wrap { perspective: 1400px; }
+.mg-wrap .mg-hero, .mg-wrap .mg-kpi, .mg-wrap .mg-card, .mg-wrap .mg-fac, .mg-wrap .mv { transform-style: preserve-3d; will-change: transform; transition: transform .25s ease-out, box-shadow .3s; }
+.mg-wrap .t3d { transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(0); }
+.mg-wrap .t3d.on { transition: transform .06s linear, box-shadow .3s; }
+
+/* a light sheen that follows the mouse */
+.mg-wrap .t3d::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s;
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, .5), transparent 45%); mix-blend-mode: soft-light; }
+.mg-wrap .t3d.on::after { opacity: 1; }
+
+/* depth: layered shadows + a lit top edge + a darker bottom edge */
+.mg-wrap .mg-card, .mg-wrap .mg-kpi, .mg-wrap .mg-fac {
+    border: 1px solid rgba(255, 255, 255, .7);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .95) inset, 0 -3px 0 rgba(15, 23, 42, .05) inset,
+        0 2px 3px rgba(15, 23, 42, .06), 0 10px 16px -6px rgba(15, 23, 42, .12), 0 28px 40px -20px rgba(15, 23, 42, .28);
+}
+.mg-wrap .mg-card.t3d.on, .mg-wrap .mg-kpi.t3d.on, .mg-wrap .mg-fac.t3d.on { box-shadow: 0 1px 0 rgba(255, 255, 255, .95) inset, 0 -3px 0 rgba(15, 23, 42, .05) inset, 0 4px 6px rgba(15, 23, 42, .08), 0 22px 30px -8px rgba(15, 23, 42, .22), 0 50px 60px -26px rgba(var(--brand-rgb), .5); }
+
+/* hero: a slab with a thick edge, ring floats above it */
+.mg-wrap .mg-hero { box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset, 0 6px 0 -2px rgba(0, 0, 0, .25), 0 14px 0 -6px rgba(var(--hero-rgb), .45), 0 40px 60px -22px rgba(var(--hero-rgb), .75); }
+.mg-wrap .mg-hero-ring { transform: translateZ(60px); filter: drop-shadow(0 22px 20px rgba(0, 0, 0, .4)); animation: mg3Float 5s ease-in-out infinite; }
+.mg-wrap .mg-hero-text { transform: translateZ(30px); }
+@keyframes mg3Float { 0%, 100% { transform: translateZ(60px) translateY(0); } 50% { transform: translateZ(60px) translateY(-8px); } }
+
+/* KPI tiles: icon and number sit above the tile */
+.mg-wrap .mg-kpi .ico { transform: translateZ(34px); box-shadow: 0 12px 18px -6px rgba(15, 23, 42, .35); }
+.mg-wrap .mg-kpi b { display: inline-block; transform: translateZ(26px); text-shadow: 0 6px 10px rgba(15, 23, 42, .18); }
+
+/* view buttons look like chunky keys that press down */
+.mg-wrap .mv { box-shadow: 0 5px 0 rgba(15, 23, 42, .1), 0 16px 24px -12px rgba(15, 23, 42, .3); }
+.mg-wrap .mv:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(15, 23, 42, .1), 0 6px 10px -6px rgba(15, 23, 42, .3); }
+
+/* charts get depth so bars and lines stand off the card */
+.mg-wrap .mg-chart canvas { filter: drop-shadow(0 10px 6px rgba(15, 23, 42, .22)); }
+
+/* tables: rows lift slightly */
+.mg-wrap .mg-table tbody tr { transition: transform .2s, box-shadow .2s; }
+.mg-wrap .mg-table tbody tr:hover { transform: translateZ(0) scale(1.01); box-shadow: 0 10px 20px -10px rgba(15, 23, 42, .3); position: relative; z-index: 1; background: #fff; }
+
+/* mobile and touch: keep it flat so it is smooth */
+@media (max-width: 992px), (hover: none) {
+    .t3d { transform: none !important; }
+    .t3d::after { display: none; }
+    .mg-hero-ring { animation: none; transform: none; }
+    .mg-kpi .ico, .mg-kpi b, .mg-hero-text { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .t3d { transform: none !important; } .mg-hero-ring { animation: none; }
+}

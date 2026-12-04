@@ -1,0 +1,93 @@
+﻿@model List<HourlyProduction>
+@{
+    ViewData["Title"] = "Line Record";
+
+    var groups = Model
+        .GroupBy(h => h.Factory.FactoryName)
+        .OrderBy(g => g.Key)
+        .ToList();
+
+    string TabId(string name) => "lr-" + new string(name.ToLower().Select(ch => char.IsLetterOrDigit(ch) ? ch : '-').ToArray());
+    var tabs = groups.Select(g => new FactoryTabItem(TabId(g.Key), g.Key, g.Count())).ToList();
+}
+
+<div class="data-toolbar">
+    <form method="get">
+        <div class="date-field">
+            <i class="fa-regular fa-calendar"></i>
+            <input type="date" name="date" value="@ViewData["Date"]" class="form-control" />
+        </div>
+        <button type="submit" class="btn btn-primary">Show</button>
+    </form>
+    @if ((await Access.CanAsync(User, "InputRecorder", ScreenRight.Edit)))
+    {
+        <a asp-action="Entry" class="btn btn-primary ms-auto"><i class="fa-solid fa-plus"></i> New / update entry</a>
+    }
+</div>
+
+@if (TempData["Success"] is string success) { <div class="alert alert-success">@success</div> }
+
+@if (!groups.Any())
+{
+    <div class="data-card">
+        <div class="empty-state">
+            <i class="fa-regular fa-clock"></i>
+            <strong>No hourly records for this date</strong>
+            Pick another date, or add a new entry.
+        </div>
+    </div>
+}
+else
+{
+    <partial name="_FactoryTabNav" model="tabs" />
+
+    <div class="tab-content">
+        @for (var gi = 0; gi < groups.Count; gi++)
+        {
+            var rows = groups[gi].OrderBy(h => h.LineNo).ThenBy(h => h.Hour).ToList();
+            var totalIn = rows.Sum(r => r.LineIn);
+            var totalQc = rows.Sum(r => r.QCOut);
+            var lines = rows.Select(r => r.LineNo).Distinct().Count();
+
+            <div class="tab-pane fade @(gi == 0 ? "show active" : "")" id="@tabs[gi].Id" role="tabpanel" aria-labelledby="@tabs[gi].Id-tab">
+
+                <div class="summary-row">
+                    <div class="summary-tile"><div class="st-icon"><i class="fa-solid fa-arrow-right-to-bracket"></i></div><div><div class="st-value">@totalIn.ToString("N0")</div><div class="st-label">Line out</div></div></div>
+                    <div class="summary-tile green"><div class="st-icon"><i class="fa-regular fa-circle-check"></i></div><div><div class="st-value">@totalQc.ToString("N0")</div><div class="st-label">QC out</div></div></div>
+                    <div class="summary-tile teal"><div class="st-icon"><i class="fa-solid fa-diagram-project"></i></div><div><div class="st-value">@lines</div><div class="st-label">Lines reporting</div></div></div>
+                </div>
+
+                <div class="data-card">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Date</th><th>Line</th><th>Hour</th><th>Style</th><th class="num">Line out</th><th class="num">QC out</th><th>Reason</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var h in rows)
+                            {
+                                <tr>
+                                    <td>@h.RecordedDate.ToString("dd MMM yyyy")</td>
+                                    <td><span class="pill pill-line">@h.LineNo</span></td>
+                                    <td><span class="pill pill-hour"><i class="fa-regular fa-clock"></i> Hour @h.Hour</span></td>
+                                    <td><span class="pill pill-style">@h.Style.StyleCode</span></td>
+                                    <td class="num total">@h.LineIn.ToString("N0")</td>
+                                    <td class="num total">@h.QCOut.ToString("N0")</td>
+                                    <td>
+                                        @if (string.IsNullOrWhiteSpace(h.Reason))
+                                        {
+                                            <span class="pill-none">—</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="pill pill-reason">@h.Reason</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+}

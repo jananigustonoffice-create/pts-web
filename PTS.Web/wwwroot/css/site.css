@@ -1,0 +1,1087 @@
+/* ===========================================================
+   PTS design system (UPDATED LOGIN UI)
+   =========================================================== */
+:root {
+    --ink-900: #0f172a;
+    --ink-700: #334155;
+    --ink-600: #475569;
+    --ink-400: #94a3b8;
+    --ink-300: #cbd5e1;
+    --surface: #ffffff;
+    --surface-alt: #f6f7fb;
+    --border: #e6e9f2;
+    --border-soft: #eef0f7;
+    --success-50: #ecfdf5;
+    --success-600: #059669;
+    --success-700: #047857;
+    --danger-50: #fef2f2;
+    --danger-600: #dc2626;
+    --danger-700: #b91c1c;
+    --warning-50: #fffbeb;
+    --warning-600: #d97706;
+    --info-50: #eff6ff;
+    --info-600: #2563eb;
+    --radius-xl: 20px;
+    --radius-lg: 16px;
+    --radius-md: 12px;
+    --radius-sm: 8px;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, .05);
+    --shadow-md: 0 6px 16px -4px rgba(15, 23, 42, .08), 0 2px 4px rgba(15, 23, 42, .04);
+    --shadow-lg: 0 20px 40px -12px rgba(15, 23, 42, .18);
+    --shadow-glow: 0 0 0 4px rgba(var(--brand-rgb), .12);
+    --sidebar-width: 264px;
+    --sidebar-width-collapsed: 72px;
+    --font-sans: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", Roboto, Arial, sans-serif;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    height: 100%;
+}
+
+body {
+    background: var(--surface-alt);
+    color: var(--ink-900);
+    font-family: var(--font-sans);
+    font-size: 14.5px;
+    -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    letter-spacing: -.01em;
+}
+
+a {
+    color: var(--brand-600);
+}
+
+/* ===========================================================
+   UPDATED: Custom Login UI (Split Screen - Based on Image)
+   =========================================================== */
+.login-split-wrapper {
+    display: flex;
+    min-height: 100vh;
+    background: #f0f4f8;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.login-container {
+    display: flex;
+    width: 100%;
+    max-width: 1000px;
+    background: #ffffff;
+    border-radius: 24px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+    overflow: hidden;
+    min-height: 600px;
+}
+
+/* Left Panel (Dark Navy Blue) */
+.login-left-panel {
+    flex: 1;
+    background: var(--hero-1);
+    padding: 40px 30px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    color: #ffffff;
+    min-width: 320px;
+}
+
+.login-logo-area {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.login-logo-icon {
+    background: var(--brand-500);
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: bold;
+    color: #fff;
+}
+
+.login-logo-text h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+}
+
+.login-logo-text p {
+    margin: 0;
+    font-size: 12px;
+    color: #a0b3cc;
+}
+
+/* Left Panel Grid (4 Boxes) */
+.login-feature-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    margin: 30px 0;
+}
+
+.login-feature-box {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    padding: 20px;
+    text-align: center;
+    transition: 0.3s;
+}
+
+    .login-feature-box:hover {
+        background: rgba(255, 255, 255, 0.15);
+        transform: translateY(-2px);
+    }
+
+.login-feature-icon {
+    font-size: 28px;
+    color: var(--brand-500);
+    margin-bottom: 8px;
+}
+
+.login-feature-box span {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: #d1dce6;
+}
+
+/* Production Flow Bar */
+.login-flow-section {
+    margin: 10px 0 20px;
+}
+
+.login-flow-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #6a86a8;
+    text-align: center;
+    margin-bottom: 8px;
+}
+
+.login-flow-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 5px;
+    position: relative;
+}
+
+    .login-flow-bar::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: var(--brand-500);
+        transform: translateY(-50%);
+        z-index: 0;
+    }
+
+.login-flow-step {
+    background: var(--hero-1);
+    padding: 0 4px;
+    font-size: 10px;
+    color: #a0b3cc;
+    z-index: 1;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.login-footer-text {
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+    .login-footer-text strong {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 3px;
+    }
+
+    .login-footer-text small {
+        font-size: 12px;
+        color: #a0b3cc;
+    }
+
+/* Right Panel (White Form) */
+.login-right-panel {
+    flex: 1;
+    padding: 50px 60px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: #ffffff;
+    min-width: 360px;
+}
+
+    .login-right-panel h2 {
+        font-size: 28px;
+        font-weight: 700;
+        color: #0f172a;
+        margin-bottom: 5px;
+    }
+
+    .login-right-panel p.sub {
+        color: #94a3b8;
+        margin-bottom: 30px;
+        font-size: 14px;
+    }
+
+/* Custom Inputs with Icons */
+.input-group-custom {
+    position: relative;
+    margin-bottom: 18px;
+}
+
+    .input-group-custom .form-control {
+        padding-left: 40px;
+        height: 48px;
+        border-radius: 8px;
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+    }
+
+        .input-group-custom .form-control:focus {
+            border-color: var(--brand-500);
+            box-shadow: 0 0 0 3px rgba(var(--brand-rgb), 0.15);
+        }
+
+    .input-group-custom .input-icon {
+        position: absolute;
+        left: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #94a3b8;
+        font-size: 18px;
+    }
+
+.form-label-custom {
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 6px;
+    display: block;
+}
+
+/* Login Button */
+.btn-login-custom {
+    background: var(--hero-1);
+    color: #fff;
+    width: 100%;
+    height: 48px;
+    border-radius: 8px;
+    border: none;
+    font-weight: 600;
+    font-size: 16px;
+    transition: 0.3s;
+    margin-top: 10px;
+}
+
+    .btn-login-custom:hover {
+        background: var(--hero-2);
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(19, 41, 75, 0.3);
+    }
+
+.login-options {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 10px 0 20px;
+    font-size: 14px;
+}
+
+    .login-options a {
+        color: #2563eb;
+        text-decoration: none;
+        font-weight: 500;
+    }
+
+/* Responsive for Mobile */
+@media (max-width: 850px) {
+    .login-container {
+        flex-direction: column;
+        max-width: 450px;
+        min-height: auto;
+        margin: 20px;
+    }
+
+    .login-left-panel {
+        padding: 30px 20px;
+        min-width: auto;
+    }
+
+    .login-right-panel {
+        padding: 30px 25px;
+        min-width: auto;
+    }
+
+    .login-feature-grid {
+        gap: 10px;
+    }
+}
+
+/* ===========================================================
+   OLD AUTH SHELL REMOVED - REPLACED BY ABOVE
+   =========================================================== */
+
+/* ---------- App shell ---------- */
+body.app-shell {
+    display: flex;
+    min-height: 100vh;
+    margin: 0;
+    overflow: hidden; /* Prevents body scroll, allows inner scroll */
+}
+
+/* ---------- Sidebar (FIXED: Full height & Sticky) ---------- */
+.sidebar {
+    width: var(--sidebar-width);
+    flex-shrink: 0;
+    background: linear-gradient(190deg, var(--ink-a) 0%, var(--ink-b) 55%, var(--ink-c) 100%);
+    color: var(--ink-300);
+    padding: 0 0 1.5rem;
+    overflow-y: auto;
+    overflow-x: hidden;
+    transition: width .2s cubic-bezier(.4,0,.2,1);
+    position: sticky; /* Fixes sidebar to the top */
+    top: 0;
+    height: 100vh; /* Forces sidebar to take full height */
+}
+
+    .sidebar::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    .sidebar::-webkit-scrollbar-thumb {
+        background: rgba(255,255,255,.12);
+        border-radius: 3px;
+    }
+
+    .sidebar.collapsed {
+        width: var(--sidebar-width-collapsed);
+    }
+
+        .sidebar.collapsed .lbl,
+        .sidebar.collapsed .sidebar-brand-text,
+        .sidebar.collapsed .sidebar-section-label {
+            display: none;
+        }
+
+        .sidebar.collapsed .sidebar-link {
+            justify-content: center;
+            padding-inline: 0;
+        }
+
+        .sidebar.collapsed .sidebar-brand {
+            justify-content: center;
+            padding-inline: 0;
+        }
+
+.sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    padding: 1.35rem 1.25rem 1.15rem;
+    margin-bottom: .25rem;
+}
+
+.sidebar-brand-mark {
+    background: linear-gradient(135deg, var(--brand-500), var(--accent-500));
+    color: #fff;
+    font-weight: 800;
+    font-size: .78rem;
+    letter-spacing: -.02em;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 16px -4px rgba(var(--brand-rgb),.6);
+}
+
+.sidebar-brand-text {
+    font-weight: 650;
+    color: #fff;
+    white-space: nowrap;
+    font-size: .96rem;
+    letter-spacing: -.01em;
+}
+
+.sidebar-section-label {
+    font-size: .66rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: #587176;
+    padding: 1.15rem 1.25rem .45rem;
+    white-space: nowrap;
+}
+
+.sidebar-link {
+    display: flex;
+    align-items: center;
+    gap: .85rem;
+    margin: 1px .6rem;
+    padding: .55rem .75rem;
+    border-radius: var(--radius-sm);
+    color: #b0c4c8;
+    text-decoration: none;
+    font-size: .875rem;
+    font-weight: 450;
+    white-space: nowrap;
+    position: relative;
+    transition: background .15s ease, color .15s ease;
+}
+
+    .sidebar-link .ico {
+        width: 18px;
+        height: 18px;
+        flex-shrink: 0;
+        opacity: .8;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+        .sidebar-link .ico svg {
+            width: 100%;
+            height: 100%;
+        }
+
+    .sidebar-link:hover {
+        background: rgba(255,255,255,.06);
+        color: #fff;
+    }
+
+    .sidebar-link.active {
+        background: linear-gradient(135deg, rgba(var(--brand-rgb),.22), rgba(var(--accent-rgb),.12));
+        color: #fff;
+        box-shadow: inset 0 0 0 1px rgba(129,140,248,.25);
+    }
+
+        .sidebar-link.active .ico {
+            opacity: 1;
+            color: var(--brand-400);
+        }
+
+/* ---------- Main Area (FIXED: Allows independent scrolling) ---------- */
+.main-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    height: 100vh; /* Forces main area to take full height */
+    overflow-y: auto; /* Allows main content to scroll independently */
+}
+
+.topbar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    background: rgba(255,255,255,.85);
+    backdrop-filter: saturate(180%) blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: .9rem 1.75rem;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+}
+
+.sidebar-toggle-btn {
+    background: transparent;
+    border: none;
+    font-size: 1.05rem;
+    cursor: pointer;
+    color: var(--ink-400);
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .15s ease, color .15s ease;
+}
+
+    .sidebar-toggle-btn:hover {
+        background: var(--brand-50);
+        color: var(--brand-600);
+    }
+
+.topbar-title {
+    font-size: 1.2rem;
+    font-weight: 650;
+    margin: 0;
+    flex: 1;
+    letter-spacing: -.015em;
+    color: var(--ink-900);
+}
+
+.topbar-user {
+    display: flex;
+    align-items: center;
+    gap: .85rem;
+    color: var(--ink-600);
+    font-size: .88rem;
+}
+
+.topbar-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--brand-500), var(--accent-500));
+    color: #fff;
+    font-weight: 650;
+    font-size: .8rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.content-area {
+    padding: 1.75rem;
+    flex: 1;
+    max-width: 1440px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+/* ---------- Shared page components ---------- */
+.page-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    align-items: center;
+    margin-bottom: 1.35rem;
+}
+
+/* 👇 මෙතන තමයි වෙනස් කරේ: card-panel එකෙන් display: flex අයින් කරා */
+.card-panel {
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-lg);
+    padding: 1.4rem;
+    box-shadow: var(--shadow-sm);
+    /* display: flex;  <-- මේක අයින් කරා */
+    /* align-items: center; <-- මේක අයින් කරා */
+    /* gap: 0.75rem; <-- මේක අයින් කරා */
+}
+
+    /* Table එක card-panel එක ඇතුලේ හරියට fit වෙන්න */
+    .card-panel .table-modern {
+        margin-bottom: 0;
+    }
+
+.table-modern {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    background: var(--surface);
+}
+
+    .table-modern th {
+        text-align: left;
+        font-size: .7rem;
+        font-weight: 650;
+        text-transform: uppercase;
+        letter-spacing: .06em;
+        color: #f9fafb;
+        background: var(--ink-b);
+        border-bottom: 1px solid var(--border);
+        padding: .75rem .9rem;
+    }
+
+        .table-modern th:first-child {
+            border-top-left-radius: var(--radius-lg);
+        }
+
+        .table-modern th:last-child {
+            border-top-right-radius: var(--radius-lg);
+        }
+
+    .table-modern td {
+        padding: .7rem .9rem;
+        border-bottom: 1px solid var(--border-soft);
+        font-size: .875rem;
+        color: var(--ink-700);
+    }
+
+    .table-modern tbody tr {
+        transition: background .12s ease;
+    }
+
+        .table-modern tbody tr:hover {
+            background: var(--brand-50);
+        }
+
+        .table-modern tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+.badge-source-pts {
+    background: var(--info-50);
+    color: var(--info-600);
+}
+
+.badge-source-inventory {
+    background: var(--warning-50);
+    color: var(--warning-600);
+}
+
+/* ---------- Bootstrap component overrides ---------- */
+.col-last {
+    text-align: right;
+    padding-right: 1.5rem !important; /* Fixes the issue of sticking to the right edge */
+    white-space: nowrap;
+    width: 120px; /* බට්න් දෙකට යන්තම් ඉඩ තියන්න */
+}
+
+.btn {
+    border-radius: var(--radius-sm);
+    font-weight: 550;
+    font-size: .875rem;
+    padding: .5rem 1rem;
+    transition: all .15s ease;
+}
+
+.btn-sm {
+    padding: .32rem .7rem;
+    font-size: .8rem;
+    border-radius: 7px;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, var(--brand-500), var(--brand-600));
+    border: none;
+    box-shadow: 0 4px 12px -3px rgba(var(--brand-rgb),.5);
+}
+
+    .btn-primary:hover, .btn-primary:focus {
+        background: linear-gradient(135deg, var(--brand-600), var(--brand-700));
+        box-shadow: 0 6px 16px -3px rgba(var(--brand-rgb),.6);
+        transform: translateY(-1px);
+    }
+
+.btn-outline-primary {
+    color: var(--brand-600);
+    border-color: var(--brand-200, var(--brand-400));
+}
+
+    .btn-outline-primary:hover {
+        background: var(--brand-500);
+        border-color: var(--brand-500);
+    }
+
+.btn-outline-secondary {
+    color: var(--ink-600);
+    border-color: var(--border);
+    background: var(--surface);
+}
+
+    .btn-outline-secondary:hover {
+        background: var(--surface-alt);
+        border-color: var(--ink-300);
+        color: var(--ink-900);
+    }
+
+.btn-outline-danger:hover {
+    transform: translateY(-1px);
+}
+
+.btn:active {
+    transform: translateY(0) !important;
+}
+
+.form-control, .form-select {
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    font-size: .875rem;
+    padding: .5rem .75rem;
+    background: var(--surface);
+    color: var(--ink-900);
+}
+
+    .form-control:focus, .form-select:focus {
+        border-color: var(--brand-400);
+        box-shadow: var(--shadow-glow);
+    }
+
+.form-control-sm, .form-select-sm {
+    border-radius: 7px;
+}
+
+.form-label {
+    font-size: .82rem;
+    font-weight: 600;
+    color: var(--ink-700);
+    margin-bottom: .35rem;
+}
+
+.form-check-input:checked {
+    background-color: var(--brand-600);
+    border-color: var(--brand-600);
+}
+
+.alert {
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+    font-size: .875rem;
+}
+
+.alert-success {
+    background: var(--success-50);
+    color: var(--success-700);
+}
+
+.alert-danger {
+    background: var(--danger-50);
+    color: var(--danger-700);
+}
+
+.alert-info {
+    background: var(--info-50);
+    color: var(--info-600);
+}
+
+.alert-warning {
+    background: var(--warning-50);
+    color: var(--warning-600);
+}
+
+.table-warning {
+    background: var(--warning-50) !important;
+}
+
+.table-info {
+    background: var(--info-50) !important;
+}
+
+@media (max-width: 900px) {
+    .sidebar {
+        position: fixed;
+        z-index: 40;
+        height: 100vh;
+        top: 0;
+        left: 0;
+        transform: translateX(-100%);
+        transition: transform 0.3s ease;
+    }
+
+        .sidebar.open {
+            transform: translateX(0);
+        }
+
+    .content-area {
+        padding: 1.1rem;
+    }
+}
+
+/* ===========================================================
+   OVERRIDE: DARK NAVY BLUE HEADER (FORCE APPLY)
+   =========================================================== */
+
+/* Force Dark Navy Blue on Table Header */
+.table-styles thead,
+.table-styles thead tr,
+.table-styles thead th {
+    background-color: var(--ink-b) !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 0 !important;
+}
+
+    .table-styles thead th {
+        font-weight: 600;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        padding: 1.2rem 1rem;
+    }
+
+        .table-styles thead th:first-child {
+            border-top-left-radius: 12px !important;
+            padding-left: 1.5rem;
+        }
+
+        .table-styles thead th:last-child {
+            border-top-right-radius: 12px !important;
+            padding-right: 1.5rem;
+            text-align: right;
+        }
+
+/* Table Body - Ensure light border remains */
+.table-styles tbody td {
+    vertical-align: middle;
+    padding: 1rem 1rem;
+    border-bottom: 1px solid #f1f5f9;
+    color: #334155;
+}
+
+.table-styles tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.table-styles tbody tr:hover {
+    background: #f8fafc;
+}
+
+/* Ensure Action buttons are horizontal */
+.table-styles .col-last {
+    text-align: right;
+    padding-right: 1.5rem !important;
+    white-space: nowrap;
+}
+
+/* Style Code & Size Badges - Light Gray Boxes */
+.badge-style-code, .badge-size-item {
+    display: inline-block;
+    background: #f1f5f9; /* Light Gray Background */
+    color: #0f172a;
+    padding: 0.3rem 0.8rem;
+    border-radius: 6px;
+    font-weight: 500;
+    font-size: 0.85rem;
+    border: 1px solid #e2e8f0;
+    margin-right: 4px;
+    margin-bottom: 4px;
+}
+
+/* Colors Column - Bold */
+.colors-list div {
+    font-weight: 600;
+    margin-bottom: 2px;
+    color: #0f172a;
+}
+
+/* ===========================================================
+   ACTION BUTTONS (Horizontal Icons)
+   =========================================================== */
+
+/* Common style for both Edit & Delete Icon Buttons */
+.btn-icon-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 6px; /* Square with rounded corners */
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #475569;
+    font-size: 1rem;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    margin: 0; /* margin අයින් කරලා gap එකෙන් හදමු */
+    cursor: pointer;
+}
+
+    .btn-icon-action:hover {
+        background: #f1f5f9;
+        border-color: #cbd5e1;
+        color: #0f172a;
+        transform: translateY(-1px);
+    }
+
+/* Delete Button specific (Red border) */
+.btn-icon-delete {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 6px;
+    border: 1px solid #ef4444;
+    background: #ffffff;
+    color: #ef4444;
+    font-size: 1rem;
+    margin: 0;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+    .btn-icon-delete:hover {
+        background: #fef2f2;
+        border-color: #dc2626;
+        color: #dc2626;
+    }
+
+/* ===========================================================
+   [NEW] ULTRA-MODERN DASHBOARD STAT CARDS
+   =========================================================== */
+
+/* --- Improved Grid Layout --- */
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2.5rem;
+}
+
+/* --- Modern Card Design --- */
+.stat-card {
+    background: var(--surface);
+    border: 1px solid rgba(226, 232, 240, 0.6);
+    border-radius: 16px; /* Larger, softer corners */
+    padding: 1.5rem;
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.02);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+}
+
+    /* Modern Hover Effects */
+    .stat-card:hover {
+        transform: translateY(-6px); /* Lift up more */
+        box-shadow: 0 20px 40px -10px rgba(var(--brand-rgb), 0.12);
+        border-color: transparent;
+    }
+
+    /* Optional: A subtle "shine" effect on hover */
+    .stat-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: linear-gradient(135deg, rgba(255,255,255,0) 60%, rgba(var(--brand-rgb), 0.02) 100%);
+        pointer-events: none;
+    }
+
+    /* --- Icon Improvements --- */
+    .stat-card .stat-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        margin-bottom: 1.2rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--brand-50);
+        color: var(--brand-600);
+        transition: all 0.3s ease;
+    }
+
+    .stat-card:hover .stat-icon {
+        background: linear-gradient(135deg, var(--brand-600) 0%, var(--brand-400) 100%);
+        color: white;
+        box-shadow: 0 8px 16px rgba(var(--brand-rgb), 0.2);
+    }
+
+    .stat-card .stat-icon svg {
+        width: 22px;
+        height: 22px;
+        stroke-width: 2.2;
+    }
+
+    /* --- Typography Improvements --- */
+    .stat-card .stat-value {
+        font-size: 1.85rem;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        color: var(--ink-900);
+        line-height: 1.1;
+        margin-bottom: 0.15rem;
+    }
+
+    .stat-card .stat-label {
+        color: var(--ink-400);
+        font-size: 0.85rem;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        text-transform: uppercase; /* Makes it look more modern and UI-like */
+    }
+/* ===========================================================
+   FACTORY TABS (One Line - Horizontal Scroll)
+   =========================================================== */
+
+.factory-tabs-container {
+    margin-bottom: 1rem;
+    background: #ffffff;
+    padding: 0.5rem;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    border: 1px solid #e2e8f0;
+    overflow-x: auto; 
+    overflow-y: hidden;
+    white-space: nowrap; 
+    -webkit-overflow-scrolling: touch; 
+}
+
+    
+    .factory-tabs-container::-webkit-scrollbar {
+        height: 6px;
+    }
+
+    .factory-tabs-container::-webkit-scrollbar-track {
+        background: #f1f5f9;
+        border-radius: 3px;
+    }
+
+    .factory-tabs-container::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 3px;
+    }
+
+        .factory-tabs-container::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+.factory-tabs {
+    display: flex;
+    flex-wrap: nowrap; 
+    gap: 6px;
+    padding-left: 0;
+    margin-bottom: 0;
+    list-style: none;
+}
+
+    .factory-tabs .nav-item {
+        margin-bottom: 0;
+        flex-shrink: 0;
+    }
+
+    .factory-tabs .nav-link {
+        border: 1px solid transparent;
+        border-radius: 8px;
+        color: #64748b;
+        font-weight: 600;
+        font-size: 0.82rem;
+        padding: 0.5rem 1rem;
+        background: #f8fafc;
+        transition: all 0.2s ease;
+        white-space: nowrap; 
+        text-align: center;
+        display: block;
+    }
+
+        .factory-tabs .nav-link:hover {
+            color: var(--ink-b);
+            background: #e2e8f0;
+            border-color: #cbd5e1;
+        }
+
+        .factory-tabs .nav-link.active {
+            color: #ffffff;
+            background: var(--ink-b); 
+            border-color: var(--ink-b);
+            font-weight: 700;
+            box-shadow: 0 4px 10px rgba(29, 54, 82, 0.3);
+        }

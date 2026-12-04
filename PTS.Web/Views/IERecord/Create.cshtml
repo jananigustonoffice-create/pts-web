@@ -1,0 +1,81 @@
+@model IERecordEntryViewModel
+@{
+    ViewData["Title"] = "Add IE record";
+}
+<div class="card-panel" style="max-width:600px;">
+    <form method="post">
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label class="form-label">Factory</label>
+                <select id="factorySelect" asp-for="FactoryId" class="form-select">
+                    <option value="">Select a factory</option>
+                    @foreach (var f in Model.FactoryOptions)
+                    {
+                        <option value="@f.FactoryId">@f.FactoryName</option>
+                    }
+                </select>
+                <span asp-validation-for="FactoryId" class="text-danger small"></span>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label">Line</label>
+                <select id="lineSelect" asp-for="LineNo" class="form-select">
+                    <option value="">Select a line</option>
+                </select>
+                <span asp-validation-for="LineNo" class="text-danger small"></span>
+            </div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Style</label>
+            <select asp-for="StyleId" class="form-select">
+                <option value="">Select a style</option>
+                @foreach (var s in Model.StyleOptions)
+                {
+                    <option value="@s.StyleId">@s.StyleCode</option>
+                }
+            </select>
+            <span asp-validation-for="StyleId" class="text-danger small"></span>
+        </div>
+        <div class="row">
+            <div class="col-md-4 mb-3"><label asp-for="Sewing" class="form-label"></label><input asp-for="Sewing" type="number" min="0" class="form-control qty-input" /></div>
+            <div class="col-md-4 mb-3"><label asp-for="Helper" class="form-label"></label><input asp-for="Helper" type="number" min="0" class="form-control qty-input" /></div>
+            <div class="col-md-4 mb-3"><label class="form-label">Total</label><input id="totalDisplay" class="form-control" readonly /></div>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<script>
+    (function () {
+        var factoryOptions = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.FactoryOptions));
+        var factorySelect = document.getElementById("factorySelect");
+        var lineSelect = document.getElementById("lineSelect");
+
+        function populateLines() {
+            var factory = factoryOptions.find(function (f) { return f.FactoryId == factorySelect.value; });
+            lineSelect.innerHTML = '<option value="">Select a line</option>';
+            if (!factory) return;
+            factory.Lines.forEach(function (l) {
+                var opt = document.createElement("option");
+                opt.value = l; opt.textContent = l;
+                lineSelect.appendChild(opt);
+            });
+        }
+        factorySelect.addEventListener("change", populateLines);
+
+        function recalcTotal() {
+            var total = Array.from(document.querySelectorAll(".qty-input")).reduce(function (sum, i) { return sum + (parseInt(i.value, 10) || 0); }, 0);
+            document.getElementById("totalDisplay").value = total;
+        }
+        document.querySelectorAll(".qty-input").forEach(function (i) { i.addEventListener("input", recalcTotal); });
+
+        populateLines();
+        recalcTotal();
+    })();
+</script>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

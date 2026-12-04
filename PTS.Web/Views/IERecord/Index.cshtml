@@ -1,0 +1,40 @@
+﻿@model List<IERecord>
+@{
+    ViewData["Title"] = "IE Records";
+}
+<div class="page-toolbar">
+    <form method="get" class="d-flex gap-2">
+        <input type="date" name="date" value="@ViewData["Date"]" class="form-control" />
+        <button type="submit" class="btn btn-outline-secondary">Filter</button>
+    </form>
+    @if ((await Access.CanAsync(User, "IERecord", ScreenRight.Edit)))
+    {
+        <a asp-action="Create" class="btn btn-primary ms-auto">+ Add record</a>
+    }
+</div>
+
+@if (TempData["Success"] is string success) { <div class="alert alert-success">@success</div> }
+
+<div class="card-panel p-0">
+    <table class="table-modern">
+        <thead><tr><th>Date</th><th>Factory</th><th>Line</th><th>Style</th><th>Sewing</th><th>Helper</th><th>Total</th></tr></thead>
+        <tbody>
+            @foreach (var r in Model)
+            {
+                <tr>
+                    <td>@r.RecordDate.ToString("yyyy-MM-dd")</td>
+                    <td>@r.Factory.FactoryName</td>
+                    <td>@r.LineNo</td>
+                    <td>@(r.Style?.StyleCode ?? "-")</td>
+                    <td>@r.Sewing</td>
+                    <td>@r.Helper</td>
+                    <td>@r.Total</td>
+                </tr>
+            }
+            @if (!Model.Any())
+            {
+                <tr><td colspan="7" class="text-muted text-center py-4">No IE records for this date.</td></tr>
+            }
+        </tbody>
+    </table>
+</div>

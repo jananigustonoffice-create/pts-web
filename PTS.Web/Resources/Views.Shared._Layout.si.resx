@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Dashboard" xml:space="preserve">
+    <value>මාර්ගගත පාලක පුවරුව</value>
+  </data>
+  <data name="Factories" xml:space="preserve">
+    <value>කර්මාන්තශාලා</value>
+  </data>
+  <data name="Customers" xml:space="preserve">
+    <value>පාරිභෝගිකයින්</value>
+  </data>
+  <data name="Styles" xml:space="preserve">
+    <value>විලාසයන්</value>
+  </data>
+  <data name="PurchaseOrders" xml:space="preserve">
+    <value>මිලදී ගැනීමේ ඇණවුම්</value>
+  </data>
+  <data name="ManufacturingOrders" xml:space="preserve">
+    <value>නිෂ්පාදන ඇණවුම්</value>
+  </data>
+  <data name="Forecast" xml:space="preserve">
+    <value>අනාවැකි</value>
+  </data>
+  <data name="LineInRecorder" xml:space="preserve">
+    <value>රේඛා ඇතුළත් කිරීම</value>
+  </data>
+  <data name="LineRecorder" xml:space="preserve">
+    <value>රේඛා පටිගත කිරීම</value>
+  </data>
+  <data name="HourlyTracking" xml:space="preserve">
+    <value>පැය අනුව නිරීක්ෂණය</value>
+  </data>
+  <data name="HourlyBalance" xml:space="preserve">
+    <value>පැය අනුව ශේෂය</value>
+  </data>
+  <data name="IERecords" xml:space="preserve">
+    <value>කාර්මික ඉංජිනේරු වාර්තා</value>
+  </data>
+  <data name="SmvRecords" xml:space="preserve">
+    <value>SMV වාර්තා</value>
+  </data>
+  <data name="DefectReport" xml:space="preserve">
+    <value>දෝෂ වාර්තාව</value>
+  </data>
+  <data name="KpiDashboard" xml:space="preserve">
+    <value>KPI මාර්ගගත පුවරුව</value>
+  </data>
+  <data name="Users" xml:space="preserve">
+    <value>පරිශීලකයින්</value>
+  </data>
+  <data name="Overview" xml:space="preserve">
+    <value>සමීක්ෂණය</value>
+  </data>
+  <data name="Masters" xml:space="preserve">
+    <value>ප්‍රධාන දත්ත</value>
+  </data>
+  <data name="Planning" xml:space="preserve">
+    <value>සැලසුම් කිරීම</value>
+  </data>
+  <data name="Production" xml:space="preserve">
+    <value>නිෂ්පාදනය</value>
+  </data>
+  <data name="IndustrialEngineering" xml:space="preserve">
+    <value>කාර්මික ඉංජිනේරු විද්‍යාව</value>
+  </data>
+  <data name="Reports" xml:space="preserve">
+    <value>වාර්තා</value>
+  </data>
+  <data name="Administration" xml:space="preserve">
+    <value>පරිපාලනය</value>
+  </data>
+  <data name="Logout" xml:space="preserve">
+    <value>ඉවත් වන්න</value>
+  </data>
+  <data name="Welcome" xml:space="preserve">
+    <value>සාදරයෙන් පිළිගනිමු</value>
+  </data>
+  <data name="TodayLineInQty" xml:space="preserve">
+    <value>අද රේඛා ඇතුළත් ප්‍රමාණය</value>
+  </data>
+  <data name="TodayQcOutQty" xml:space="preserve">
+    <value>අද QC පිටතට ගැනීමේ ප්‍රමාණය</value>
+  </data>
+  <data name="WelcomeMessage" xml:space="preserve">
+    <value>PTS වෙත සාදරයෙන් පිළිගනිමු. පැති තීරුව භාවිතා කරමින් කර්මාන්තශාලා, විලාසයන්, මිලදී ගැනීමේ ඇණවුම් සහ දෛනික නිෂ්පාදන නිරීක්ෂණය කළ හැක.</value>
+  </data>
+  <data name="Login" xml:space="preserve">
+    <value>පිවිසෙන්න</value>
+  </data>
+  <data name="WelcomeBack" xml:space="preserve">
+    <value>නැවත සාදරයෙන් පිළිගනිමු</value>
+  </data>
+  <data name="SignInToPTS" xml:space="preserve">
+    <value>නිෂ්පාදන නිරීක්ෂණ පද්ධතියට පිවිසෙන්න</value>
+  </data>
+  <data name="Email" xml:space="preserve">
+    <value>විද්‍යුත් තැපැල්</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>මුරපදය</value>
+  </data>
+  <data name="RememberMe" xml:space="preserve">
+    <value>මම මතක තබා ගන්න</value>
+  </data>
+  <data name="SignIn" xml:space="preserve">
+    <value>පිවිසෙන්න</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>භාෂාව</value>
+  </data>
+  <data name="English" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="Sinhala" xml:space="preserve">
+    <value>සිංහල</value>
+  </data>
+</root>

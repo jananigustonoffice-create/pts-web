@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+*.user
+publish/
+logs/
+# real settings hold the database password
+appsettings.json
+appsettings.Production.json
+*.bak

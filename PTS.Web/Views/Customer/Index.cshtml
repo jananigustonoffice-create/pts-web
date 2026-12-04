@@ -1,0 +1,130 @@
+@model List<Customer>
+@{
+    ViewData["Title"] = "Customers";
+
+    var canEdit = (await Access.CanAsync(User, "Customer", ScreenRight.Edit));
+    var types = Model.Select(c => c.CustomerType).Distinct().OrderBy(x => x).ToList();
+    string TypeIcon(string type) => type == "Internal" ? "fa-house" : type == "External" ? "fa-handshake" : "fa-tag";
+    string TypeClass(string type) => type == "Internal" ? "t-internal" : type == "External" ? "t-external" : "t-other";
+}
+
+<div class="page-toolbar">
+    <form method="get" class="d-flex gap-2">
+        <div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input type="text" name="q" value="@ViewData["Query"]" class="form-control" placeholder="Search by customer name or type..." /></div>
+        <button type="submit" class="btn btn-primary">Search</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Clear</a>
+    </form>
+    @if (canEdit)
+    {
+        <a asp-action="Create" class="btn btn-primary ms-auto" data-form-modal data-modal-size="lg"><i class="fa-solid fa-plus"></i> Add customer</a>
+    }
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success">@success</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+<div class="summary-row">
+    <div class="summary-tile"><div class="st-icon"><i class="fa-solid fa-users"></i></div><div><div class="st-value">@Model.Count</div><div class="st-label">@(string.IsNullOrWhiteSpace(ViewData["Query"] as string) ? "All customers" : "Customers found")</div></div></div>
+    @foreach (var ty in types)
+    {
+        <div class="summary-tile @(ty == "Internal" ? "green" : ty == "External" ? "amber" : "teal")"><div class="st-icon"><i class="fa-solid @TypeIcon(ty)"></i></div><div><div class="st-value">@Model.Count(c => c.CustomerType == ty)</div><div class="st-label">@ty</div></div></div>
+    }
+</div>
+
+<div class="region-tabs" id="typeTabs" role="tablist" aria-label="Show customers by type">
+    <button type="button" class="rt active" data-filter="all" role="tab" aria-selected="true"><i class="fa-solid fa-globe"></i> All customers <span>@Model.Count</span></button>
+    @foreach (var ty in types)
+    {
+        <button type="button" class="rt" data-filter="@ty" role="tab" aria-selected="false"><i class="fa-solid @TypeIcon(ty)"></i> @ty <span>@Model.Count(c => c.CustomerType == ty)</span></button>
+    }
+</div>
+
+<p class="list-hint">
+    <i class="fa-solid fa-circle-info"></i>
+    <span>Showing all customers. Use the tabs to see Internal and External customers separately.</span>
+</p>
+
+@if (!Model.Any())
+{
+    <div class="data-card">
+        <div class="empty-state"><i class="fa-regular fa-folder-open"></i><strong>No customers found</strong>Try a different search, or add a new customer.</div>
+    </div>
+}
+else
+{
+    <div class="data-card d-none" id="filterEmpty">
+        <div class="empty-state"><i class="fa-solid fa-users"></i><strong>No customers here yet</strong>There are no customers of this type.</div>
+    </div>
+
+    <div class="simple-grid" id="itemGrid">
+        @foreach (var c in Model)
+        {
+            var initials = new string((c.CustomerName ?? "?").Where(char.IsLetter).Take(2).ToArray()).ToUpperInvariant();
+            <article class="simple-card" data-filter="@c.CustomerType">
+                <header class="sc-head">
+                    <span class="sc-avatar">@(initials.Length == 0 ? "?" : initials)</span>
+                    <div class="sc-title">
+                        <h3>@c.CustomerName</h3>
+                        <span class="type-pill @TypeClass(c.CustomerType)"><i class="fa-solid @TypeIcon(c.CustomerType)"></i> @c.CustomerType</span>
+                    </div>
+                </header>
+                <div class="sc-meta"><i class="fa-solid fa-tag"></i> <b>@c.Styles.Count</b> @(c.Styles.Count == 1 ? "style" : "styles")</div>
+                @if (canEdit)
+                {
+                    <footer class="fc-foot">
+                        <a asp-action="Edit" asp-route-id="@c.CustomerId" class="fc-btn" data-form-modal data-modal-size="lg"><i class="fa-solid fa-pen"></i> Edit</a>
+                        @if (await Access.CanAsync(User, "Customer", ScreenRight.Delete))
+                        {
+                            <form asp-action="Delete" asp-route-id="@c.CustomerId" method="post" onsubmit="return confirm('Delete this customer? This cannot be undone.');">
+                                <button type="submit" class="fc-btn danger"><i class="fa-solid fa-trash-can"></i> Delete</button>
+                            </form>
+                        }
+                    </footer>
+                }
+            </article>
+        }
+    </div>
+    <div class="lpager" id="pagerMount"></div>
+}
+
+@section Scripts {
+    <script>
+        // Type tabs: All / Internal / External ...
+        (function () {
+            var tabs = document.querySelectorAll("#typeTabs .rt");
+            var cards = document.querySelectorAll("#itemGrid .simple-card");
+            var grid = document.getElementById("itemGrid");
+            var empty = document.getElementById("filterEmpty");
+            if (!tabs.length || !grid) return;
+            var pager = ptsPager({ items: function () { return Array.prototype.slice.call(cards); }, mount: document.getElementById("pagerMount"), key: "customers", sizes: [12, 24, 48, 96], label: "customers" });
+            function select(f) {
+                var shown = 0;
+                cards.forEach(function (c) {
+                    var ok = f === "all" || c.getAttribute("data-filter") === f;
+                    c.setAttribute("data-filtered", ok ? "0" : "1");
+                    if (ok) shown++;
+                });
+                pager.refresh(true);
+                tabs.forEach(function (t) {
+                    var on = t.getAttribute("data-filter") === f;
+                    t.classList.toggle("active", on);
+                    t.setAttribute("aria-selected", on ? "true" : "false");
+                });
+                empty.classList.toggle("d-none", shown > 0);
+                grid.style.display = shown > 0 ? "" : "none";
+                try { sessionStorage.setItem("pts.customerType", f); } catch (e) { }
+            }
+            tabs.forEach(function (t) { t.addEventListener("click", function () { select(t.getAttribute("data-filter")); }); });
+            var saved = "all";
+            try { saved = sessionStorage.getItem("pts.customerType") || "all"; } catch (e) { }
+            if (!Array.prototype.some.call(tabs, function (t) { return t.getAttribute("data-filter") === saved; })) saved = "all";
+            select(saved);
+        })();
+    </script>
+}

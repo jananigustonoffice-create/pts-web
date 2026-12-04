@@ -1,0 +1,512 @@
+@model HourlyEntryViewModel
+@{
+    ViewData["Title"] = "Add Line Recorder";
+}
+
+<style>
+    
+
+
+    .page-header {
+        margin-bottom: 25px;
+    }
+
+        .page-header h2 {
+            font-size: 22px;
+            font-weight: 700;
+            color: #1e293b;
+            margin: 0;
+        }
+
+
+    /* Modern Input Group */
+    .modern-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+        margin-bottom: 20px;
+    }
+
+    .modern-col {
+        flex: 1;
+        min-width: 200px;
+    }
+
+    .modern-col-full {
+        width: 100%;
+    }
+
+    .modern-label {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        color: #475569;
+        margin-bottom: 8px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .modern-input, .modern-select {
+        width: 100%;
+        padding: 12px 16px;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        background: #f8fafc;
+        font-size: 15px;
+        color: #334155;
+        transition: all 0.3s ease;
+    }
+
+        .modern-input:focus, .modern-select:focus {
+            outline: none;
+            border-color: var(--brand-500);
+            background: #fff;
+            box-shadow: 0 0 0 4px rgba(var(--brand-rgb), 0.1);
+        }
+
+    /* Target & Banner */
+    .target-box {
+        background: linear-gradient(135deg, var(--brand-50), var(--brand-100)) !important;
+        border: 1px solid #c7d2fe !important;
+        color: var(--brand-600) !important;
+        font-weight: 700;
+        font-size: 18px;
+        text-align: center;
+        border-radius: 10px;
+        padding: 12px;
+    }
+
+    .modern-banner {
+        background: #eff6ff;
+        color: #2563eb;
+        border: 1px solid #bfdbfe;
+        border-radius: 12px;
+        padding: 14px 18px;
+        margin-bottom: 20px;
+        font-size: 14px;
+        font-weight: 500;
+    }
+
+    /* ==========================================
+           රූපය 2 ට අනුව Line Grid Buttons
+           ========================================== */
+    .line-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+    }
+
+    .line-btn {
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 10px;
+        font-size: 13px;
+        font-weight: 600;
+        color: #475569;
+        cursor: pointer;
+        transition: all 0.2s;
+        text-align: center;
+    }
+
+        .line-btn:hover {
+            background: var(--brand-100);
+            border-color: var(--brand-500);
+            color: var(--brand-600);
+        }
+
+        .line-btn.selected {
+            background: linear-gradient(135deg, var(--brand-500), var(--brand-400));
+            color: white;
+            border: none;
+            box-shadow: 0 4px 8px rgba(var(--brand-rgb), 0.25);
+        }
+
+    /* Hidden Select to maintain logic */
+    .hidden-input {
+        display: none;
+    }
+
+    /* ==========================================
+           පාට කාඩ්පත් 3ක්
+           ========================================== */
+    .metrics-section {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-bottom: 20px;
+    }
+
+    .metric-card {
+        border-radius: 12px;
+        padding: 14px;
+        border: 1px solid #e2e8f0;
+        text-align: center;
+    }
+
+        .metric-card.red {
+            background: #fef2f2;
+            border-color: #fecaca;
+        }
+
+        .metric-card.green {
+            background: #f0fdf4;
+            border-color: #bbf7d0;
+        }
+
+        .metric-card.purple {
+            background: #f5f3ff;
+            border-color: #ddd6fe;
+        }
+
+    .metric-label {
+        font-size: 13px;
+        font-weight: 700;
+        color: #475569;
+        margin-bottom: 10px;
+        text-align: left;
+    }
+
+    .metric-card input {
+        width: 100%;
+        padding: 8px;
+        background: transparent;
+        border: none;
+        font-size: 18px;
+        font-weight: 700;
+        color: #334155;
+        text-align: center;
+    }
+
+        .metric-card input:focus {
+            outline: none;
+        }
+
+    /* PO Cards */
+    .po-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-bottom: 20px;
+    }
+
+    .po-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 12px;
+        font-size: 13px;
+        font-weight: 600;
+        color: #1e293b;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+
+        .po-card:hover {
+            border-color: var(--brand-500);
+            box-shadow: 0 4px 8px rgba(var(--brand-rgb), 0.1);
+        }
+
+        .po-card.selected {
+            background: var(--brand-50);
+            border-color: var(--brand-600);
+            color: var(--brand-600);
+        }
+
+        .po-card .po-details {
+            font-size: 12px;
+            font-weight: 500;
+            color: #64748b;
+            margin-top: 4px;
+        }
+
+    /* Buttons */
+    .button-group {
+        display: flex;
+        gap: 12px;
+        margin-top: 20px;
+    }
+
+    .modern-save-btn {
+        background: linear-gradient(135deg, var(--brand-500), var(--brand-400));
+        color: white;
+        border: none;
+        border-radius: 12px;
+        padding: 14px 24px;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.3s;
+        flex: 1;
+    }
+
+        .modern-save-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(var(--brand-rgb), 0.3);
+        }
+
+    .modern-cancel-btn {
+        background: #fff;
+        color: #475569;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 14px 24px;
+        font-size: 15px;
+        font-weight: 600;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.3s;
+    }
+
+        .modern-cancel-btn:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+
+    @@media (max-width: 768px) {
+        .modern-row {
+            flex-direction: column;
+        }
+
+        .modern-col {
+            width: 100%;
+        }
+
+        .button-group {
+            flex-direction: column;
+        }
+    }
+</style>
+
+<div class="recorder-page">
+    <div class="page-header d-flex align-items-center gap-3">
+        <div class="fh-icon" style="width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--brand-300),var(--brand-600));box-shadow:0 8px 18px -8px rgba(var(--brand-rgb),.8);"><i class="fa-regular fa-clock"></i></div>
+        <div>
+            <h2>Add line recorder</h2>
+            <p class="hint-line mb-0" style="margin:.15rem 0 0">Pick the factory, line and purchase order, then enter this hour's numbers.</p>
+        </div>
+    </div>
+
+    <form method="post" id="hourlyForm" class="js-once">
+        <input type="hidden" asp-for="HourlyProductionId" id="hourlyIdInput" />
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+
+        <!-- Row 1: Factory, Line, Date -->
+        <div class="modern-row">
+            <div class="modern-col">
+                <label class="modern-label">Factory <span style="color:#e11d48">*</span></label>
+                <select id="factorySelect" asp-for="FactoryId" class="modern-select">
+                    <option value="">Choose a factory...</option>
+                    @foreach (var f in Model.FactoryOptions)
+                    {
+                        <option value="@f.FactoryId">@f.FactoryName</option>
+                    }
+                </select>
+            </div>
+            <div class="modern-col" style="flex: 2;">
+                <label class="modern-label">Line <span style="color:#e11d48">*</span></label>
+
+                <!-- Hidden Select (Logic Maintained) -->
+                <select id="lineSelect" asp-for="LineNo" class="modern-select hidden-input">
+                    <option value="">Select a line</option>
+                </select>
+
+                <!-- ✅ Line Grid Buttons -->
+                <div class="hint-line" id="lineHint">Choose a factory to see its lines.</div>
+                <div class="line-grid" id="lineGrid">
+                    <!-- Buttons will be populated here by JS -->
+                </div>
+            </div>
+            <div class="modern-col">
+                <label class="modern-label">Date</label>
+                <input asp-for="RecordedDate" id="dateInput" type="date" class="modern-input" value="@Model.RecordedDate.ToString("yyyy-MM-dd")" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+            </div>
+        </div>
+
+        <!-- Row 2: PO (Card Display) + Hour -->
+        <div class="modern-row">
+            <div class="modern-col" style="flex: 3;">
+                <label class="modern-label">Purchase order <span style="color:#e11d48">*</span></label>
+
+                <!-- Hidden Select (Logic Maintained) -->
+                <select id="poSelect" asp-for="PurchaseOrderId" class="hidden" style="display:none;">
+                    <option value="">Select a PO</option>
+                </select>
+
+                <!-- PO Card Grid -->
+                <div class="hint-line" id="poHint">Choose a line to see its purchase orders.</div>
+                <div class="po-grid" id="poGrid">
+                    <!-- PO Cards will be populated here by JS -->
+                </div>
+            </div>
+            <div class="modern-col">
+                <label class="modern-label">Hour (1-24) <span style="color:#e11d48">*</span></label>
+                <input asp-for="Hour" id="hourInput" type="number" min="1" max="24" class="modern-input" />
+            </div>
+        </div>
+
+        <!-- Banner -->
+        <div id="existingBanner" class="modern-banner" style="display:none;"><i class="fa-solid fa-circle-info"></i> An entry already exists for this hour - saving will update it.</div>
+
+        <!-- Row 3: පාට කාඩ්පත් 3 (Hourly Target, Line Out, QC Out) -->
+        <div class="metrics-section">
+            <div class="metric-card red">
+                <div class="metric-label"><i class="fa-solid fa-bullseye"></i> Hourly target</div>
+                <input id="hourlyTargetDisplay" readonly value="0" />
+            </div>
+            <div class="metric-card green">
+                <div class="metric-label"><i class="fa-solid fa-arrow-right-to-bracket"></i> Line out</div>
+                <input asp-for="LineIn" id="lineInInput" type="number" min="0" value="0" />
+            </div>
+            <div class="metric-card purple">
+                <div class="metric-label"><i class="fa-regular fa-circle-check"></i> QC out</div>
+                <input asp-for="QCOut" id="qcOutInput" type="number" min="0" value="0" />
+            </div>
+        </div>
+
+        <!-- Row 4: Reasons -->
+        <div class="modern-row">
+            <div class="modern-col">
+                <label class="modern-label">Reason (from list)</label>
+                <select asp-for="ReasonCode" class="modern-select">
+                    <option value="">None</option>
+                    @foreach (var r in Model.ReasonOptions)
+                    {
+                        <option value="@r.ReasonCode">@r.Department - @r.Reason</option>
+                    }
+                </select>
+            </div>
+            <div class="modern-col">
+                <label class="modern-label">Or type your own reason</label>
+                <input asp-for="CustomReason" class="modern-input" />
+            </div>
+        </div>
+
+        <!-- Buttons -->
+        <div class="button-group">
+            <button type="submit" class="modern-save-btn"><i class="fa-solid fa-floppy-disk"></i> Save entry</button>
+            <a asp-action="Index" class="modern-cancel-btn">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<script>
+    (function () {
+        var factoryOptions = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.FactoryOptions));
+        var factorySelect = document.getElementById("factorySelect");
+        var lineSelect = document.getElementById("lineSelect");
+        var poSelect = document.getElementById("poSelect");
+        var dateInput = document.getElementById("dateInput");
+        var hourInput = document.getElementById("hourInput");
+        var hourlyIdInput = document.getElementById("hourlyIdInput");
+        var existingBanner = document.getElementById("existingBanner");
+        var lineInInput = document.getElementById("lineInInput");
+        var qcOutInput = document.getElementById("qcOutInput");
+        var hourlyTargetDisplay = document.getElementById("hourlyTargetDisplay");
+        var poGrid = document.getElementById("poGrid");
+        var lineGrid = document.getElementById("lineGrid");
+        var lineHint = document.getElementById("lineHint");
+        var poHint = document.getElementById("poHint");
+
+        // ✅ Populate Line Buttons (Only Lines from Input Recorder via FactoryOptions)
+        function populateLines() {
+            lineGrid.innerHTML = '';
+            var factory = factoryOptions.find(function (f) { return f.FactoryId == factorySelect.value; });
+            lineSelect.innerHTML = '<option value="">Select a line</option>';
+            poGrid.innerHTML = '';
+            poSelect.innerHTML = '<option value="">Select a PO</option>';
+            lineHint.style.display = factory ? "none" : "block";
+            poHint.style.display = "block";
+            poHint.textContent = "Choose a line to see its purchase orders.";
+            if (!factory) return;
+
+            factory.Lines.forEach(function (l) {
+                // Create Button
+                var btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "line-btn";
+                btn.textContent = l;
+                btn.setAttribute("data-line", l);
+                btn.onclick = function() {
+                    document.querySelectorAll('.line-btn').forEach(b => b.classList.remove('selected'));
+                    btn.classList.add('selected');
+                    lineSelect.value = l;
+                    lineSelect.dispatchEvent(new Event('change'));
+                };
+                lineGrid.appendChild(btn);
+
+                // Add to Hidden Select (Maintain Logic)
+                var opt = document.createElement("option");
+                opt.value = l;
+                opt.textContent = l;
+                lineSelect.appendChild(opt);
+            });
+        }
+
+        // Populate PO Cards
+        function loadPurchaseOrders() {
+            poGrid.innerHTML = '';
+            poSelect.innerHTML = '<option value="">Select a PO</option>';
+            if (!factorySelect.value || !lineSelect.value || !dateInput.value) return;
+            var url = "/HourlyProduction/PurchaseOrders?factoryId=" + factorySelect.value + "&lineNo=" + encodeURIComponent(lineSelect.value) + "&date=" + dateInput.value;
+            fetch(url).then(function (r) { return r.json(); }).then(function (pos) {
+                poHint.style.display = pos.length ? "none" : "block";
+                poHint.textContent = pos.length ? "" : "No purchase orders found for this line and date.";
+                pos.forEach(function (po) {
+                    var card = document.createElement("div");
+                    card.className = "po-card";
+                    card.setAttribute("data-poid", po.purchaseOrderId);
+                    card.innerHTML = `<div>PO: <strong>${po.poNumber}</strong></div>
+                                      <div class="po-details">Style: ${po.styleCode}</div>
+                                      <div class="po-details">Color: ${po.colorCode}</div>`;
+                    card.onclick = function() {
+                        document.querySelectorAll('.po-card').forEach(c => c.classList.remove('selected'));
+                        card.classList.add('selected');
+                        poSelect.value = po.purchaseOrderId;
+                        poSelect.dispatchEvent(new Event('change'));
+                    };
+                    poGrid.appendChild(card);
+
+                    var opt = document.createElement("option");
+                    opt.value = po.purchaseOrderId;
+                    opt.textContent = po.poNumber + " - " + po.styleCode + (po.colorCode ? " / " + po.colorCode : "");
+                    poSelect.appendChild(opt);
+                });
+            });
+        }
+
+        function loadContext() {
+            if (!factorySelect.value || !lineSelect.value || !poSelect.value || !hourInput.value || !dateInput.value) return;
+            var url = "/HourlyProduction/Context?factoryId=" + factorySelect.value + "&lineNo=" + encodeURIComponent(lineSelect.value) +
+                "&hour=" + hourInput.value + "&purchaseOrderId=" + poSelect.value + "&date=" + dateInput.value;
+            fetch(url).then(function (r) { return r.json(); }).then(function (ctx) {
+                hourlyIdInput.value = ctx.exists ? ctx.hourlyProductionId : 0;
+                existingBanner.style.display = ctx.exists ? "block" : "none";
+                lineInInput.value = ctx.lineIn;
+                qcOutInput.value = ctx.qcOut;
+
+                var forecast = ctx.forecast;
+                var workingHours = ctx.workingHours;
+
+                if (forecast && forecast > 0 && workingHours && workingHours > 0) {
+                    hourlyTargetDisplay.value = Math.round(forecast / workingHours);
+                } else {
+                    hourlyTargetDisplay.value = "0";
+                }
+            });
+        }
+
+        factorySelect.addEventListener("change", function () { populateLines(); loadPurchaseOrders(); });
+        lineSelect.addEventListener("change", loadPurchaseOrders);
+        dateInput.addEventListener("change", function () { loadPurchaseOrders(); loadContext(); });
+        poSelect.addEventListener("change", loadContext);
+        hourInput.addEventListener("change", loadContext);
+
+        populateLines();
+    })();
+</script>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,746 @@
+@using System.Text.Json
+@model PTS.Web.ViewModels.DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+    var day = Model.Date.Date;
+    string DayLink(int add) => day.AddDays(add).ToString("yyyy-MM-dd");
+    var isP = Model.IsPeriod;
+    var fq = Model.SelectedFactoryId.HasValue ? "&factoryId=" + Model.SelectedFactoryId : "&all=true";
+    var modeBase = Model.IsPeriod ? Model.From : day;
+    string PUrl(string q) => "?" + q + fq;
+    string F(DateTime d) => d.ToString("yyyy-MM-dd");
+    var rangeFrom = Model.Mode == "range" ? Model.From : day.AddDays(-6);
+    var rangeTo = Model.Mode == "range" ? Model.To : day;
+    var thisMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+    var scopeWord = isP ? "this period" : "today";
+    string PeriodQuery(int? fid)
+    {
+        var scope = fid.HasValue ? "&factoryId=" + fid : "&all=true";
+        return Model.Mode switch
+        {
+            "range" => "?mode=range&from=" + F(Model.From) + "&to=" + F(Model.To) + scope,
+            "month" => "?mode=month&month=" + Model.From.ToString("yyyy-MM") + scope,
+            "year" => "?mode=year&year=" + Model.From.Year + scope,
+            _ => "?mode=day&date=" + F(day) + scope
+        };
+    }
+    string StatusText(string s) => s switch { "good" => "On track", "watch" => "Watch", "bad" => "Behind", _ => "Not started" };
+    var heroPct = (int)Math.Min(Math.Round(Model.Pace), 150);
+    var ringPct = Math.Min(heroPct, 100);
+    string Js(object o) => JsonSerializer.Serialize(o);
+    var maxLoss = Math.Max(1, Model.Reasons.Select(r => r.LostQty).DefaultIfEmpty(1).Max());
+    var scopeName = Model.SelectedFactoryId.HasValue ? Model.SelectedFactoryName : "All factories";
+    var factoryNames = Model.FactoryCards.Select(f => f.FactoryName).ToList();
+    var bestEff = Model.LinePerf.Where(l => l.Eff > 0).OrderByDescending(l => l.Eff).FirstOrDefault();
+    var worstEff = Model.LinePerf.Where(l => l.Eff > 0).OrderBy(l => l.Eff).FirstOrDefault();
+    var avgPph = Model.LinePerf.Where(l => l.PcsPerOperatorHour > 0).Select(l => l.PcsPerOperatorHour).DefaultIfEmpty(0).Average();
+    string HeatClass(DashLinePerf l, int idx)
+    {
+        var v = l.Hours[idx];
+        if (v == 0 && idx + 1 > l.ActiveHours) return "empty";
+        if (l.TargetPerHour <= 0) return "none";
+        var ratio = v / l.TargetPerHour;
+        return ratio >= 1 ? "hot-good" : ratio >= 0.8m ? "hot-watch" : "hot-bad";
+    }
+}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="~/css/dashboard3d.css" asp-append-version="true" />
+<script src="~/js/dashboard3d.js" asp-append-version="true" defer></script>
+
+<div class="mg-wrap">
+
+    <!-- ===== Hero: the answer first ===== -->
+    <section class="mg-hero st-@Model.Status">
+        <div class="mg-hero-text">
+            <div class="mg-modes" role="tablist" aria-label="Choose the period">
+                <a class="@(Model.Mode == "day" ? "on" : "")" href="@PUrl("mode=day&date=" + F(day))"><i class="fa-regular fa-calendar"></i> Day</a>
+                <a class="@(Model.Mode == "range" ? "on" : "")" href="@PUrl("mode=range&from=" + F(rangeFrom) + "&to=" + F(rangeTo))"><i class="fa-solid fa-calendar-week"></i> Date range</a>
+                <a class="@(Model.Mode == "month" ? "on" : "")" href="@PUrl("mode=month&month=" + modeBase.ToString("yyyy-MM"))"><i class="fa-regular fa-calendar-days"></i> Month</a>
+                <a class="@(Model.Mode == "year" ? "on" : "")" href="@PUrl("mode=year&year=" + modeBase.Year)"><i class="fa-solid fa-calendar-check"></i> Year</a>
+            </div>
+
+            @if (Model.Mode == "day")
+            {
+            <div class="mg-date-nav">
+                <a asp-action="Index" asp-route-date="@DayLink(-1)" asp-route-factoryId="@Model.SelectedFactoryId" asp-route-all="@(Model.SelectedFactoryId.HasValue ? null : "true")" class="mg-arrow" title="Previous day" aria-label="Previous day"><i class="fa-solid fa-chevron-left"></i></a>
+                <label class="mg-date" title="Pick another date">
+                    <i class="fa-regular fa-calendar-days"></i>
+                    <span><small>@day.ToString("dddd")@(day == DateTime.Today ? " - TODAY" : "")</small><b>@day.ToString("dd MMM yyyy")</b></span>
+                    <form method="get" class="d-contents">
+                        @if (Model.SelectedFactoryId.HasValue) { <input type="hidden" name="factoryId" value="@Model.SelectedFactoryId" /> } else { <input type="hidden" name="all" value="true" /> }
+                        <input type="date" name="date" value="@day.ToString("yyyy-MM-dd")" onchange="this.form.submit()" />
+                    </form>
+                </label>
+                <a asp-action="Index" asp-route-date="@DayLink(1)" asp-route-factoryId="@Model.SelectedFactoryId" asp-route-all="@(Model.SelectedFactoryId.HasValue ? null : "true")" class="mg-arrow" title="Next day" aria-label="Next day"><i class="fa-solid fa-chevron-right"></i></a>
+                @if (day != DateTime.Today)
+                {
+                    <a asp-action="Index" asp-route-factoryId="@Model.SelectedFactoryId" asp-route-all="@(Model.SelectedFactoryId.HasValue ? null : "true")" class="mg-today">Today</a>
+                }
+            </div>
+            }
+            else if (Model.Mode == "range")
+            {
+            <div class="mg-date-nav mg-range">
+                <form method="get" class="mg-pform">
+                    <input type="hidden" name="mode" value="range" />
+                    @if (Model.SelectedFactoryId.HasValue) { <input type="hidden" name="factoryId" value="@Model.SelectedFactoryId" /> } else { <input type="hidden" name="all" value="true" /> }
+                    <label><small>From</small><input type="date" name="from" value="@F(Model.From)" max="@F(DateTime.Today)" required /></label>
+                    <i class="fa-solid fa-arrow-right"></i>
+                    <label><small>To</small><input type="date" name="to" value="@F(Model.To)" max="@F(DateTime.Today)" required /></label>
+                    <button type="submit"><i class="fa-solid fa-check"></i> Apply</button>
+                </form>
+                <div class="mg-presets">
+                    <a href="@PUrl("mode=range&from=" + F(DateTime.Today.AddDays(-6)) + "&to=" + F(DateTime.Today))">Last 7 days</a>
+                    <a href="@PUrl("mode=range&from=" + F(DateTime.Today.AddDays(-29)) + "&to=" + F(DateTime.Today))">Last 30 days</a>
+                    <a href="@PUrl("mode=range&from=" + F(thisMonth) + "&to=" + F(DateTime.Today))">This month so far</a>
+                </div>
+            </div>
+            }
+            else if (Model.Mode == "month")
+            {
+            <div class="mg-date-nav">
+                <a href="@PUrl("mode=month&month=" + Model.From.AddMonths(-1).ToString("yyyy-MM"))" class="mg-arrow" title="Previous month" aria-label="Previous month"><i class="fa-solid fa-chevron-left"></i></a>
+                <label class="mg-date" title="Pick another month">
+                    <i class="fa-regular fa-calendar-days"></i>
+                    <span><small>Month</small><b>@Model.From.ToString("MMMM yyyy")</b></span>
+                    <form method="get" class="d-contents">
+                        <input type="hidden" name="mode" value="month" />
+                        @if (Model.SelectedFactoryId.HasValue) { <input type="hidden" name="factoryId" value="@Model.SelectedFactoryId" /> } else { <input type="hidden" name="all" value="true" /> }
+                        <input type="month" name="month" value="@Model.From.ToString("yyyy-MM")" onchange="this.form.submit()" />
+                    </form>
+                </label>
+                <a href="@PUrl("mode=month&month=" + Model.From.AddMonths(1).ToString("yyyy-MM"))" class="mg-arrow" title="Next month" aria-label="Next month"><i class="fa-solid fa-chevron-right"></i></a>
+                @if (Model.From != thisMonth) { <a href="@PUrl("mode=month&month=" + thisMonth.ToString("yyyy-MM"))" class="mg-today">This month</a> }
+            </div>
+            }
+            else
+            {
+            <div class="mg-date-nav">
+                <a href="@PUrl("mode=year&year=" + (Model.From.Year - 1))" class="mg-arrow" title="Previous year" aria-label="Previous year"><i class="fa-solid fa-chevron-left"></i></a>
+                <label class="mg-date" title="Pick another year">
+                    <i class="fa-regular fa-calendar-check"></i>
+                    <span><small>Year</small><b>@Model.From.Year</b></span>
+                    <form method="get" class="d-contents">
+                        <input type="hidden" name="mode" value="year" />
+                        @if (Model.SelectedFactoryId.HasValue) { <input type="hidden" name="factoryId" value="@Model.SelectedFactoryId" /> } else { <input type="hidden" name="all" value="true" /> }
+                        <select name="year" onchange="this.form.submit()">
+                            @for (var yy = DateTime.Today.Year; yy >= DateTime.Today.Year - 6; yy--) { <option value="@yy" selected="@(yy == Model.From.Year)">@yy</option> }
+                        </select>
+                    </form>
+                </label>
+                <a href="@PUrl("mode=year&year=" + (Model.From.Year + 1))" class="mg-arrow" title="Next year" aria-label="Next year"><i class="fa-solid fa-chevron-right"></i></a>
+                @if (Model.From.Year != DateTime.Today.Year) { <a href="@PUrl("mode=year&year=" + DateTime.Today.Year)" class="mg-today">This year</a> }
+            </div>
+            }
+            <h1>@Model.Verdict</h1>
+            <p>@scopeName - hello @(User.Identity?.Name). Built from the live hourly counts, the forecast and the plan.</p>
+            <div class="mg-hero-chips">
+                @if (isP) { <span><i class="fa-regular fa-calendar-check"></i> @Model.DaysWithData working day@(Model.DaysWithData == 1 ? "" : "s") - @Model.PeriodLabel</span> }
+                <span><i class="fa-regular fa-building"></i> @Model.FactoryCards.Count factor@(Model.FactoryCards.Count == 1 ? "y" : "ies") producing</span>
+                <span><i class="fa-solid fa-grip-lines"></i> @Model.LinePerf.Count lines</span>
+                <span><i class="fa-solid fa-clipboard-check"></i> QC rate @Model.QcRate.ToString("0.#")%</span>
+            </div>
+        </div>
+        <div class="mg-hero-ring" style="--p:@ringPct">
+            <div class="mg-ring-core">
+                <b>@(Model.Status == "idle" ? "-" : heroPct + "%")</b>
+                <small>of forecast pace@(isP ? " (period)" : "")</small>
+                <em>@StatusText(Model.Status)</em>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== Factory selector ===== -->
+    <div class="region-tabs mg-scope" role="tablist" aria-label="Choose the factory">
+        <a class="rt @(Model.SelectedFactoryId.HasValue ? "" : "active")" href="@PeriodQuery(null)"><i class="fa-solid fa-earth-asia"></i> All factories</a>
+        @foreach (var f in Model.FactoryTabs)
+        {
+            <a class="rt @(Model.SelectedFactoryId == f.Id ? "active" : "")" href="@PeriodQuery(f.Id)"><i class="fa-regular fa-building"></i> @f.Name</a>
+        }
+    </div>
+
+    <!-- ===== The numbers that matter ===== -->
+    <div class="mg-kpis">
+        @if (isP) { <div class="mg-kpi"><span class="ico c1"><i class="fa-solid fa-calendar-check"></i></span><small>Working days</small><b>@Model.DaysWithData</b><em>days with output</em></div> }
+        else { <div class="mg-kpi"><span class="ico c1"><i class="fa-solid fa-clipboard-list"></i></span><small>Plan</small><b>@Model.PlanQty.ToString("N0")</b><em>pcs planned</em></div> }
+        <div class="mg-kpi"><span class="ico c2"><i class="fa-solid fa-bullseye"></i></span><small>Forecast</small><b>@Model.ForecastQty.ToString("N0")</b><em>pcs promised</em></div>
+        <div class="mg-kpi"><span class="ico c3"><i class="fa-solid fa-arrow-right-to-bracket"></i></span><small>Line out</small><b>@Model.TodayLineInQty.ToString("N0")</b><em>@Model.Achievement.ToString("0.#")% of forecast</em></div>
+        <div class="mg-kpi"><span class="ico c4"><i class="fa-solid fa-circle-check"></i></span><small>QC out</small><b>@Model.TodayQcOutQty.ToString("N0")</b><em>@Model.QcRate.ToString("0.#")% passed</em></div>
+        <div class="mg-kpi"><span class="ico c5"><i class="fa-solid fa-gauge-high"></i></span><small>Efficiency</small><b>@Model.Efficiency.ToString("0.#")<sup>%</sup></b><em>forecast minutes / available</em></div>
+        <div class="mg-kpi gain"><span class="ico c6"><i class="fa-solid fa-arrow-trend-up"></i></span><small>Can be recovered</small><b>@Model.PotentialQty.ToString("N0")</b><em>pcs behind the pace@(isP ? "" : " right now")</em></div>
+    </div>
+
+    <!-- ===== Who is looking? ===== -->
+    <div class="mg-views" role="tablist" aria-label="Choose your view">
+        <button type="button" class="mv active" data-panel="md"><i class="fa-solid fa-crown"></i><span><b>Management</b><small>Decisions and the big picture</small></span></button>
+        <button type="button" class="mv" data-panel="fm"><i class="fa-solid fa-chart-line"></i><span><b>Factory manager</b><small>Productivity and efficiency</small></span></button>
+        <button type="button" class="mv" data-panel="sv"><i class="fa-solid fa-user-gear"></i><span><b>Supervisor</b><small>Hour by hour, line by line</small></span></button>
+    </div>
+
+    <!-- ================= MANAGEMENT ================= -->
+    <div class="mg-panel" id="panel-md">
+        <div class="mg-grid">
+            <section class="mg-card mg-decide">
+                <header><h3><i class="fa-solid fa-bolt"></i> Needs your decision</h3><span class="mg-count">@Model.Decisions.Count</span></header>
+                <div class="mg-decisions">
+                    @foreach (var d in Model.Decisions)
+                    {
+                        <div class="mg-dec @d.Level">
+                            <span class="di"><i class="fa-solid @d.Icon"></i></span>
+                            <div><b>@d.Title</b><p>@d.Text</p></div>
+                        </div>
+                    }
+                </div>
+            </section>
+            <section class="mg-card">
+                <header><h3><i class="fa-solid fa-chart-column"></i> Hour by hour</h3><span class="mg-sub">Line out, QC out and the hourly target@(isP ? " - added over the period" : "")</span></header>
+                <div class="mg-chart"><canvas id="hourChart"></canvas></div>
+            </section>
+        </div>
+
+        <div class="mg-grid">
+            <section class="mg-card">
+                <header><h3><i class="fa-solid fa-chart-line"></i> @Model.TrendTitle</h3><span class="mg-sub">Output against forecast, with efficiency</span></header>
+                <div class="mg-chart"><canvas id="trendChart"></canvas></div>
+            </section>
+            <section class="mg-card">
+                <header><h3><i class="fa-solid fa-scale-balanced"></i> Factory comparison</h3><span class="mg-sub">Forecast, line in and QC out</span></header>
+                <div class="mg-chart"><canvas id="factoryChart"></canvas></div>
+            </section>
+        </div>
+
+        <div class="mg-section-title">Factory scoreboard</div>
+        @if (!Model.FactoryCards.Any())
+        {
+            <div class="mg-card"><div class="empty-state"><i class="fa-regular fa-folder-open"></i><strong>No production for @(isP ? "this period" : "this day")</strong>Hourly counts entered on the <a asp-controller="LineInRecord" asp-action="Index" asp-route-date="@day.ToString("yyyy-MM-dd")">Input Recorder</a> appear here.</div></div>
+        }
+        else
+        {
+            <div class="mg-factories">
+                @foreach (var f in Model.FactoryCards)
+                {
+                    var fp = (int)Math.Min(Math.Round(f.Achievement), 100);
+                    <article class="mg-fac st-@f.Status">
+                        <header>
+                            <div><h4>@f.FactoryName</h4><small>@(isP ? f.LineCount + " lines" : f.LineCount + " lines - " + f.ActiveHours + " of " + f.WorkingHours.ToString("0.#") + " hours worked")</small></div>
+                            <span class="mg-badge st-@f.Status">@StatusText(f.Status)</span>
+                        </header>
+                        <div class="mg-fac-body">
+                            <div class="mg-mini-ring" style="--p:@fp"><b>@f.Achievement.ToString("0")<small>%</small></b></div>
+                            <dl>
+                                @if (!isP) { <div><dt>Plan</dt><dd>@f.PlanQty.ToString("N0")</dd></div> }
+                                <div><dt>Forecast</dt><dd>@f.ForecastQty.ToString("N0")</dd></div>
+                                <div><dt>Line out</dt><dd>@f.LineIn.ToString("N0")</dd></div>
+                                <div><dt>QC out</dt><dd>@f.QcOut.ToString("N0")</dd></div>
+                            </dl>
+                        </div>
+                        <footer>
+                            <span title="Pace against the forecast so far"><i class="fa-solid fa-person-running"></i> Pace <b>@f.Pace.ToString("0")%</b></span>
+                            <span title="Efficiency from the forecast minutes"><i class="fa-solid fa-gauge-high"></i> EFF <b>@f.Efficiency.ToString("0.#")%</b></span>
+                            <span title="Efficiency of the QC-passed pieces"><i class="fa-solid fa-clipboard-check"></i> QC EFF <b>@f.QcEfficiency.ToString("0.#")%</b></span>
+                        </footer>
+                    </article>
+                }
+            </div>
+        }
+
+        <div class="mg-grid three">
+            <section class="mg-card">
+                <header><h3><i class="fa-solid fa-triangle-exclamation text-warn"></i> Lines to watch</h3><span class="mg-sub">Furthest behind their pace</span></header>
+                @if (!Model.WatchLines.Any())
+                {
+                    <div class="mg-empty"><i class="fa-solid fa-face-smile"></i> No line is behind its pace.</div>
+                }
+                @foreach (var l in Model.WatchLines)
+                {
+                    <div class="mg-line">
+                        <div class="mg-line-name"><b>@l.LineNo</b><small>@l.FactoryName - @l.StyleCode</small></div>
+                        <div class="mg-line-bar"><i class="st-@l.Status" style="width:@(Math.Min(l.Pace, 100))%"></i></div>
+                        <div class="mg-line-val st-@l.Status"><b>@l.Pace.ToString("0")%</b><small>-@l.Short pcs</small></div>
+                    </div>
+                }
+            </section>
+            <section class="mg-card">
+                <header><h3><i class="fa-solid fa-trophy text-gold"></i> Best lines</h3><span class="mg-sub">Highest pace @(isP ? "in the period" : "today")</span></header>
+                @if (!Model.TopLines.Any())
+                {
+                    <div class="mg-empty"><i class="fa-regular fa-clock"></i> Waiting for the first hours.</div>
+                }
+                @foreach (var l in Model.TopLines)
+                {
+                    <div class="mg-line">
+                        <div class="mg-line-name"><b>@l.LineNo</b><small>@l.FactoryName - @l.StyleCode</small></div>
+                        <div class="mg-line-bar"><i class="st-@l.Status" style="width:@(Math.Min(l.Pace, 100))%"></i></div>
+                        <div class="mg-line-val st-@l.Status"><b>@l.Pace.ToString("0")%</b><small>@l.LineIn pcs</small></div>
+                    </div>
+                }
+            </section>
+            <section class="mg-card">
+                <header><h3><i class="fa-solid fa-magnifying-glass-chart"></i> Why output was lost</h3><span class="mg-sub">Biggest reasons first</span></header>
+                @if (!Model.Reasons.Any())
+                {
+                    <div class="mg-empty"><i class="fa-solid fa-circle-check"></i> No reasons recorded.</div>
+                }
+                else
+                {
+                    <div class="mg-chart sm"><canvas id="paretoChart"></canvas></div>
+                }
+            </section>
+        </div>
+    </div>
+
+    <!-- ================= FACTORY MANAGER ================= -->
+    <div class="mg-panel" id="panel-fm" hidden>
+        <div class="mg-insights">
+            <div class="mg-insight"><i class="fa-solid fa-medal"></i><div><small>Most efficient line</small><b>@(bestEff is null ? "-" : bestEff.LineNo)</b><em>@(bestEff is null ? "" : bestEff.Eff.ToString("0.#") + "% efficiency")</em></div></div>
+            <div class="mg-insight warn"><i class="fa-solid fa-battery-quarter"></i><div><small>Lowest efficiency</small><b>@(worstEff is null ? "-" : worstEff.LineNo)</b><em>@(worstEff is null ? "" : worstEff.Eff.ToString("0.#") + "% - look here first")</em></div></div>
+            <div class="mg-insight"><i class="fa-solid fa-people-group"></i><div><small>Average productivity</small><b>@avgPph.ToString("0.00")</b><em>pcs per operator per hour</em></div></div>
+            <div class="mg-insight gain"><i class="fa-solid fa-arrow-trend-up"></i><div><small>Gain if lines hold the pace</small><b>+@Model.PotentialQty.ToString("N0")</b><em>pcs @(isP ? "in the period" : "today")</em></div></div>
+        </div>
+
+        <div class="mg-grid">
+            <section class="mg-card">
+                <header><h3><i class="fa-solid fa-gauge-high"></i> Efficiency by line</h3><span class="mg-sub">Forecast minutes against the minutes available (100% = target)</span></header>
+                <div class="mg-chart tall"><canvas id="effChart"></canvas></div>
+            </section>
+            <section class="mg-card">
+                <header><h3><i class="fa-solid fa-people-group"></i> Productivity by line</h3><span class="mg-sub">Pieces made per operator per hour</span></header>
+                <div class="mg-chart tall"><canvas id="pphChart"></canvas></div>
+            </section>
+        </div>
+
+        @if (Model.StyleRows.Any())
+        {
+            <section class="mg-card p-0">
+                <header class="mg-pad"><h3><i class="fa-solid fa-shirt"></i> Lines running two styles</h3><span class="mg-sub">Each style on its own, so both can be judged</span></header>
+                <div class="mg-table-wrap">
+                    <table class="mg-table">
+                        <thead><tr><th>Line</th><th>Style</th><th class="n">Forecast</th><th class="n">Line out</th><th class="n">QC out</th><th class="n">Pace</th><th class="n">Short</th><th>Status</th></tr></thead>
+                        <tbody>
+                            @foreach (var s in Model.StyleRows)
+                            {
+                                <tr>
+                                    <td><b>@s.LineNo</b>@if (!Model.SelectedFactoryId.HasValue) { <small>@s.FactoryName</small> }</td>
+                                    <td>@s.StyleCode</td>
+                                    <td class="n">@s.Forecast.ToString("N0")</td>
+                                    <td class="n">@s.LineIn.ToString("N0")</td>
+                                    <td class="n">@s.QcOut.ToString("N0")</td>
+                                    <td class="n">@(s.ActiveHours > 0 ? s.Pace.ToString("0") + "%" : "-")</td>
+                                    <td class="n">@(s.Short > 0 ? "-" + s.Short : "0")</td>
+                                    <td><span class="mg-badge st-@s.Status">@StatusText(s.Status)</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+
+        <section class="mg-card p-0">
+            <header class="mg-pad"><h3><i class="fa-solid fa-table"></i> Line productivity and efficiency</h3><span class="mg-sub">Click a column title to sort</span></header>
+            <div class="mg-table-wrap">
+                <table class="mg-table" id="perfTable">
+                    <thead><tr>
+                        <th>Line</th><th>Style</th><th class="n">SMV</th><th class="n">MO + helper</th><th class="n">Forecast</th><th class="n">Line out</th><th class="n">QC out</th>
+                        <th class="n">Achieved</th><th class="n">Pace</th><th class="n">EFF</th><th class="n">QC EFF</th><th class="n">Pcs / operator / h</th><th class="n">Short</th><th>Status</th>
+                    </tr></thead>
+                    <tbody>
+                        @foreach (var l in Model.LinePerf)
+                        {
+                            <tr>
+                                <td data-v="@l.LineNo"><b>@l.LineNo</b>@if (!Model.SelectedFactoryId.HasValue) { <small>@l.FactoryName</small> }</td>
+                                <td data-v="@l.Styles">@l.Styles</td>
+                                <td class="n" data-v="@l.Smv">@l.Smv.ToString("0.00")</td>
+                                <td class="n" data-v="@(l.Mo + l.Helper)">@l.Mo.ToString("0.#") + @l.Helper.ToString("0.#")</td>
+                                <td class="n" data-v="@l.Forecast">@l.Forecast.ToString("N0")</td>
+                                <td class="n" data-v="@l.LineIn">@l.LineIn.ToString("N0")</td>
+                                <td class="n" data-v="@l.QcOut">@l.QcOut.ToString("N0")</td>
+                                <td class="n" data-v="@l.Ptp"><span class="mg-pill @(l.Ptp >= 100 ? "good" : l.Ptp >= 60 ? "watch" : "bad")">@l.Ptp.ToString("0")%</span></td>
+                                <td class="n" data-v="@l.Pace">@(l.ActiveHours > 0 ? l.Pace.ToString("0") + "%" : "-")</td>
+                                <td class="n" data-v="@l.Eff"><span class="mg-pill @(l.Eff >= 100 ? "good" : l.Eff >= 80 ? "watch" : "bad")">@l.Eff.ToString("0.#")%</span></td>
+                                <td class="n" data-v="@l.EffQc">@l.EffQc.ToString("0.#")%</td>
+                                <td class="n" data-v="@l.PcsPerOperatorHour">@l.PcsPerOperatorHour.ToString("0.00")</td>
+                                <td class="n" data-v="@l.Short">@(l.Short > 0 ? "-" + l.Short : "0")</td>
+                                <td data-v="@l.Pace"><span class="mg-badge st-@l.Status">@StatusText(l.Status)</span></td>
+                            </tr>
+                        }
+                        @if (!Model.LinePerf.Any())
+                        {
+                            <tr><td colspan="14"><div class="mg-empty">No lines have output for @(isP ? "this period" : "this day").</div></td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <!-- ================= SUPERVISOR ================= -->
+    <div class="mg-panel" id="panel-sv" hidden>
+        @if (isP)
+        {
+            <section class="mg-card"><div class="mg-empty"><i class="fa-regular fa-calendar"></i> The hour-by-hour grid shows one day. Choose <b>Day</b> above to see it. The pace and reasons below cover the whole period.</div></section>
+        }
+        else
+        {
+        <section class="mg-card p-0">
+            <header class="mg-pad"><h3><i class="fa-solid fa-table-cells"></i> Hour by hour - every line</h3>
+                <span class="mg-legend"><i class="hot-good"></i> target met <i class="hot-watch"></i> 80-99% <i class="hot-bad"></i> under 80% <i class="empty"></i> not yet</span></header>
+            <div class="mg-table-wrap">
+                <table class="mg-table heat">
+                    <thead><tr>
+                        <th>Line</th><th>Style</th><th class="n">Target / h</th>
+                        @for (var h = 1; h <= Model.MaxHours; h++) { <th class="n">H@(h)</th> }
+                        <th class="n">Total</th><th class="n">Forecast</th><th class="n">Catch-up / h</th>
+                    </tr></thead>
+                    <tbody>
+                        @foreach (var l in Model.LinePerf)
+                        {
+                            <tr>
+                                <td><b>@l.LineNo</b>@if (!Model.SelectedFactoryId.HasValue) { <small>@l.FactoryName</small> }</td>
+                                <td>@l.Styles</td>
+                                <td class="n"><b>@l.TargetPerHour.ToString("0.#")</b></td>
+                                @for (var h = 0; h < Model.MaxHours; h++)
+                                {
+                                    if (h < l.Hours.Count)
+                                    {
+                                        <td class="n cell @HeatClass(l, h)">@(l.Hours[h] == 0 && HeatClass(l, h) == "empty" ? "·" : l.Hours[h].ToString())</td>
+                                    }
+                                    else { <td class="n cell empty">·</td> }
+                                }
+                                <td class="n"><b>@l.LineIn</b></td>
+                                <td class="n">@l.Forecast.ToString("N0")</td>
+                                <td class="n">@if (l.CatchUpPerHour > 0) { <span class="mg-pill @(l.CatchUpPerHour > l.TargetPerHour * 1.3m ? "bad" : "watch")">@l.CatchUpPerHour.ToString("0.#")</span> } else { <span class="mg-pill good">done</span> }</td>
+                            </tr>
+                        }
+                        @if (!Model.LinePerf.Any())
+                        {
+                            <tr><td colspan="@(Model.MaxHours + 6)"><div class="mg-empty">No hourly counts for this day yet.</div></td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        }
+
+        <div class="mg-grid">
+            <section class="mg-card">
+                <header><h3><i class="fa-solid fa-person-running"></i> Pace of every line</h3><span class="mg-sub">Line out against what the forecast expects by now</span></header>
+                @foreach (var l in Model.LinePerf.Where(l => l.ActiveHours > 0).OrderBy(l => l.Pace))
+                {
+                    <div class="mg-line">
+                        <div class="mg-line-name"><b>@l.LineNo</b><small>@l.Styles</small></div>
+                        <div class="mg-line-bar"><i class="st-@l.Status" style="width:@(Math.Min(l.Pace, 100))%"></i></div>
+                        <div class="mg-line-val st-@l.Status"><b>@l.Pace.ToString("0")%</b><small>@(l.Short > 0 ? "-" + l.Short + " pcs" : "ok")</small></div>
+                    </div>
+                }
+                @if (!Model.LinePerf.Any(l => l.ActiveHours > 0)) { <div class="mg-empty"><i class="fa-regular fa-clock"></i> Waiting for the first hours.</div> }
+            </section>
+            <section class="mg-card">
+                <header><h3><i class="fa-solid fa-magnifying-glass-chart"></i> What is stopping output</h3><span class="mg-sub">Reasons entered @(isP ? "in the period" : "today"), by pieces lost</span></header>
+                @if (!Model.Reasons.Any()) { <div class="mg-empty"><i class="fa-solid fa-circle-check"></i> No reasons recorded.</div> }
+                @foreach (var r in Model.Reasons)
+                {
+                    <div class="mg-reason">
+                        <div class="mg-reason-top"><b>@r.Reason</b><span>@r.LostQty.ToString("N0") pcs - @r.Hours h</span></div>
+                        <div class="mg-line-bar"><i class="bad" style="width:@(r.LostQty * 100 / maxLoss)%"></i></div>
+                    </div>
+                }
+                <a class="mg-go" asp-controller="LineInRecord" asp-action="Index" asp-route-date="@day.ToString("yyyy-MM-dd")"><i class="fa-solid fa-pen-ruler"></i> Enter hourly counts on the Input Recorder</a>
+            </section>
+        </div>
+    </div>
+
+    <!-- ===== Quick access ===== -->
+    <div class="mg-quick">
+        <a asp-controller="LineInRecord" asp-action="Index" asp-route-date="@day.ToString("yyyy-MM-dd")"><i class="fa-solid fa-pen-ruler"></i> Input Recorder</a>
+        <a asp-controller="HourlyReport" asp-action="Index" asp-route-date="@day.ToString("yyyy-MM-dd")"><i class="fa-solid fa-table"></i> Hourly Tracking</a>
+        <a asp-controller="Report" asp-action="Index" asp-route-date="@day.ToString("yyyy-MM-dd")"><i class="fa-solid fa-triangle-exclamation"></i> Defect Report</a>
+        <a href="@(Url.Action("Export", "Home") + PeriodQuery(Model.SelectedFactoryId))" class="mg-dl"><i class="fa-solid fa-file-excel"></i> Download summary (Excel)</a>
+        <span><i class="fa-regular fa-building"></i> @Model.FactoryCount factories</span>
+        <span><i class="fa-solid fa-users"></i> @Model.CustomerCount customers</span>
+        <span><i class="fa-solid fa-tag"></i> @Model.StyleCount styles</span>
+        <span><i class="fa-solid fa-cart-shopping"></i> @Model.OpenPurchaseOrderCount purchase orders</span>
+    </div>
+</div>
+
+<style>
+    .mg-wrap { --good: #059669; --watch: #d97706; --bad: #dc2626; --idle: #94a3b8; --ink: #0f172a; display: flex; flex-direction: column; gap: 1.2rem; }
+    .d-contents { display: contents; }
+    /* period switcher */
+    .mg-modes { display: inline-flex; flex-wrap: wrap; gap: .3rem; padding: .3rem; margin-bottom: .75rem; border-radius: 999px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); }
+    .mg-modes a { display: inline-flex; align-items: center; gap: .45rem; padding: .45rem .95rem; border-radius: 999px; color: rgba(255,255,255,.85); font-weight: 700; font-size: .85rem; text-decoration: none; transition: .2s; }
+    .mg-modes a:hover { background: rgba(255,255,255,.15); color: #fff; }
+    .mg-modes a.on { background: #fff; color: var(--brand-700); box-shadow: 0 8px 16px -8px rgba(0,0,0,.5); }
+    .mg-range { flex-wrap: wrap; gap: .6rem; }
+    .mg-pform { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .55rem; margin: 0; color: #fff; }
+    .mg-pform > i { margin-bottom: .85rem; opacity: .7; }
+    .mg-pform label { display: flex; flex-direction: column; gap: .15rem; margin: 0; }
+    .mg-pform label small { font-size: .68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+    .mg-pform input[type=date] { height: 44px; padding: 0 .8rem; border-radius: 14px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.14); color: #fff; font-weight: 700; color-scheme: dark; }
+    .mg-pform button { height: 44px; padding: 0 1.1rem; border: 0; border-radius: 14px; background: #fff; color: var(--brand-700); font-weight: 800; cursor: pointer; }
+    .mg-presets { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .mg-presets a { padding: .35rem .8rem; border-radius: 999px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); color: #fff; font-size: .78rem; font-weight: 700; text-decoration: none; }
+    .mg-presets a:hover { background: rgba(255,255,255,.25); }
+    .mg-date select { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+    .mg-panel { display: flex; flex-direction: column; gap: 1.2rem; animation: mgFade .35s ease both; }
+    .mg-panel[hidden] { display: none; }
+    @@keyframes mgFade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+    /* hero */
+    .mg-hero { position: relative; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 1.8rem 2rem; border-radius: 26px; color: #fff;
+        background: radial-gradient(900px 300px at 85% -20%, rgba(255,255,255,.18), transparent 60%), linear-gradient(135deg, #0f172a 0%, #1e2a4a 55%, var(--brand-700) 130%); box-shadow: 0 30px 50px -26px rgba(15, 23, 42, .65); }
+    .mg-hero::after { content: ""; position: absolute; right: -60px; bottom: -80px; width: 280px; height: 280px; border-radius: 50%; background: radial-gradient(circle, rgba(var(--brand-rgb), .35), transparent 70%); pointer-events: none; }
+    .mg-hero.st-good { --hc: #34d399; } .mg-hero.st-watch { --hc: #fbbf24; } .mg-hero.st-bad { --hc: #f87171; } .mg-hero.st-idle { --hc: #94a3b8; }
+    .mg-hero-text { max-width: 660px; position: relative; z-index: 1; }
+    .mg-hero h1 { font-size: clamp(1.4rem, 2.6vw, 2.1rem); font-weight: 800; letter-spacing: -.02em; margin: 1rem 0 .4rem; line-height: 1.2; }
+    .mg-hero p { color: rgba(255,255,255,.72); margin: 0 0 1rem; font-size: .95rem; }
+    .mg-hero-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .mg-hero-chips span { display: inline-flex; gap: .45rem; align-items: center; padding: .4rem .85rem; border-radius: 999px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.16); font-size: .82rem; font-weight: 600; backdrop-filter: blur(6px); }
+    .mg-date-nav { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+    .mg-arrow { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18); transition: .2s; }
+    .mg-arrow:hover { background: rgba(255,255,255,.25); color: #fff; }
+    .mg-date { position: relative; display: inline-flex; align-items: center; gap: .75rem; padding: .45rem 1.1rem .45rem .9rem; border-radius: 14px; cursor: pointer; color: #3b2a00; background: linear-gradient(135deg, #ffd45e, #f5a300); box-shadow: 0 8px 20px -8px rgba(245, 163, 0, .7); }
+    .mg-date > i { font-size: 1.35rem; }
+    .mg-date span { display: flex; flex-direction: column; line-height: 1.15; }
+    .mg-date small { font-size: .66rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+    .mg-date b { font-size: 1.1rem; font-weight: 800; }
+    .mg-date input[type=date], .mg-date input[type=month] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    .mg-today { padding: .5rem .9rem; border-radius: 12px; background: rgba(255,255,255,.14); color: #fff; font-weight: 700; font-size: .85rem; border: 1px solid rgba(255,255,255,.2); }
+    .mg-today:hover { color: #fff; background: rgba(255,255,255,.26); }
+
+    .mg-hero-ring, .mg-mini-ring { --p: 0; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--hc, var(--brand-500)) calc(var(--p) * 1%), rgba(255,255,255,.14) 0); }
+    .mg-hero-ring { width: 190px; height: 190px; position: relative; z-index: 1; box-shadow: 0 0 0 10px rgba(255,255,255,.05), 0 0 50px -6px var(--hc); }
+    .mg-ring-core { width: 148px; height: 148px; border-radius: 50%; background: #111a33; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+    .mg-ring-core b { font-size: 2.3rem; font-weight: 800; line-height: 1; letter-spacing: -.03em; }
+    .mg-ring-core small { font-size: .68rem; color: rgba(255,255,255,.65); text-transform: uppercase; letter-spacing: .08em; margin-top: .25rem; }
+    .mg-ring-core em { font-style: normal; font-size: .72rem; font-weight: 800; margin-top: .35rem; padding: .12rem .6rem; border-radius: 999px; background: var(--hc); color: #0f172a; }
+
+    .mg-scope { margin-bottom: 0; flex-wrap: wrap; border-radius: 22px; }
+    .mg-scope .rt { text-decoration: none; }
+
+    /* kpis */
+    .mg-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }
+    .mg-kpi { position: relative; padding: 1.1rem 1.25rem; background: #fff; border: 1px solid var(--border-soft); border-radius: 20px; box-shadow: var(--shadow-card); display: flex; flex-direction: column; transition: transform .25s, box-shadow .25s; }
+    .mg-kpi:hover { transform: translateY(-4px); box-shadow: var(--shadow-lift); }
+    .mg-kpi small { color: #64748b; font-weight: 700; text-transform: uppercase; font-size: .7rem; letter-spacing: .08em; }
+    .mg-kpi b { font-size: 2rem; font-weight: 800; letter-spacing: -.03em; color: var(--ink); line-height: 1.15; }
+    .mg-kpi b sup { font-size: .95rem; font-weight: 700; }
+    .mg-kpi em { font-style: normal; color: #94a3b8; font-size: .78rem; }
+    .mg-kpi.gain { background: linear-gradient(135deg, #ecfdf5, #fff); border-color: #a7f3d0; }
+    .mg-kpi .ico { position: absolute; right: 1rem; top: 1rem; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; color: #fff; font-size: 1.05rem; }
+    .ico.c1 { background: linear-gradient(135deg, #6366f1, #8b9bff); } .ico.c2 { background: linear-gradient(135deg, #f59e0b, #fcd34d); } .ico.c3 { background: linear-gradient(135deg, #0ea5e9, #67d4ff); }
+    .ico.c4 { background: linear-gradient(135deg, #059669, #34d399); } .ico.c5 { background: linear-gradient(135deg, #db2777, #f472b6); } .ico.c6 { background: linear-gradient(135deg, #10b981, #6ee7b7); }
+
+    /* who is looking */
+    .mg-views { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .8rem; }
+    .mv { display: flex; align-items: center; gap: .9rem; text-align: left; padding: .9rem 1.1rem; border-radius: 18px; border: 2px solid var(--border-soft); background: #fff; cursor: pointer; transition: .2s; color: #475569; }
+    .mv > i { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 1.1rem; background: var(--brand-50); color: var(--brand-700); transition: .2s; }
+    .mv span b { display: block; color: var(--ink); font-size: .98rem; } .mv span small { color: #94a3b8; font-size: .76rem; }
+    .mv:hover { border-color: var(--brand-300); transform: translateY(-2px); }
+    .mv.active { border-color: transparent; color: #fff; background: linear-gradient(135deg, #0f172a, var(--brand-700)); box-shadow: 0 14px 26px -14px rgba(15, 23, 42, .6); }
+    .mv.active > i { background: rgba(255,255,255,.18); color: #fff; } .mv.active span b { color: #fff; } .mv.active span small { color: rgba(255,255,255,.7); }
+
+    /* cards */
+    .mg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+    .mg-grid.three { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    .mg-card { background: #fff; border: 1px solid var(--border-soft); border-radius: 22px; padding: 1.25rem 1.4rem; box-shadow: var(--shadow-card); min-width: 0; }
+    .mg-card.p-0 { padding: 0; overflow: hidden; }
+    .mg-card > header { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .mg-card > header.mg-pad { padding: 1.1rem 1.4rem .2rem; margin-bottom: .4rem; }
+    .mg-card h3 { font-size: 1rem; font-weight: 800; margin: 0; color: var(--ink); display: flex; align-items: center; gap: .55rem; }
+    .mg-card h3 i { color: var(--brand-600); }
+    .mg-card h3 i.text-warn { color: var(--watch); } .mg-card h3 i.text-gold { color: #f5a300; }
+    .mg-sub { color: #94a3b8; font-size: .78rem; }
+    .mg-count { min-width: 28px; height: 28px; padding: 0 .5rem; display: grid; place-items: center; border-radius: 999px; background: var(--brand-50); color: var(--brand-700); font-weight: 800; font-size: .85rem; }
+    .mg-section-title { font-size: .75rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #64748b; margin-top: .3rem; }
+    .mg-chart { position: relative; height: 290px; }
+    .mg-chart.sm { height: 250px; } .mg-chart.tall { height: 340px; }
+    .mg-empty { color: #94a3b8; text-align: center; padding: 1.6rem .5rem; }
+    .mg-empty i { display: block; font-size: 1.6rem; margin-bottom: .4rem; color: #cbd5e1; }
+    .mg-go { display: inline-flex; align-items: center; gap: .5rem; margin-top: 1rem; font-weight: 700; color: var(--brand-700); }
+
+    /* insights */
+    .mg-insights { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+    .mg-insight { display: flex; align-items: center; gap: .9rem; padding: 1rem 1.2rem; border-radius: 20px; background: #fff; border: 1px solid var(--border-soft); box-shadow: var(--shadow-card); }
+    .mg-insight > i { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-size: 1.15rem; color: #fff; background: linear-gradient(135deg, var(--brand-600), var(--brand-400)); }
+    .mg-insight.warn > i { background: linear-gradient(135deg, #dc2626, #fb923c); } .mg-insight.gain > i { background: linear-gradient(135deg, #059669, #34d399); }
+    .mg-insight small { display: block; color: #94a3b8; font-size: .7rem; text-transform: uppercase; letter-spacing: .07em; font-weight: 700; }
+    .mg-insight b { display: block; font-size: 1.35rem; font-weight: 800; color: var(--ink); line-height: 1.2; } .mg-insight em { font-style: normal; font-size: .76rem; color: #64748b; }
+
+    /* decisions */
+    .mg-decisions { display: flex; flex-direction: column; gap: .65rem; max-height: 330px; overflow: auto; padding-right: .2rem; }
+    .mg-dec { display: flex; gap: .85rem; padding: .8rem .95rem; border-radius: 16px; border: 1px solid transparent; }
+    .mg-dec .di { flex: 0 0 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: #fff; }
+    .mg-dec b { display: block; font-size: .92rem; color: var(--ink); }
+    .mg-dec p { margin: .1rem 0 0; font-size: .83rem; color: #475569; line-height: 1.4; }
+    .mg-dec.bad { background: #fef2f2; border-color: #fecaca; } .mg-dec.bad .di { background: var(--bad); }
+    .mg-dec.warn { background: #fffbeb; border-color: #fde68a; } .mg-dec.warn .di { background: var(--watch); }
+    .mg-dec.good { background: #ecfdf5; border-color: #a7f3d0; } .mg-dec.good .di { background: var(--good); }
+    .mg-dec.info { background: #f1f5f9; border-color: #e2e8f0; } .mg-dec.info .di { background: #64748b; }
+
+    /* factory cards */
+    .mg-factories { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 1.1rem; }
+    .mg-fac { --hc: var(--idle); position: relative; background: #fff; border: 1px solid var(--border-soft); border-top: 5px solid var(--hc); border-radius: 22px; padding: 1.15rem 1.3rem; box-shadow: var(--shadow-card); transition: transform .25s, box-shadow .25s; }
+    .mg-fac:hover { transform: translateY(-4px); box-shadow: var(--shadow-lift); }
+    .mg-fac.st-good { --hc: var(--good); } .mg-fac.st-watch { --hc: var(--watch); } .mg-fac.st-bad { --hc: var(--bad); }
+    .mg-fac header { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; }
+    .mg-fac h4 { font-size: 1.02rem; font-weight: 800; margin: 0; color: var(--ink); }
+    .mg-fac header small { color: #94a3b8; font-size: .76rem; }
+    .mg-badge { padding: .22rem .7rem; border-radius: 999px; font-size: .72rem; font-weight: 800; color: #fff; background: var(--idle); white-space: nowrap; }
+    .mg-badge.st-good { background: var(--good); } .mg-badge.st-watch { background: var(--watch); } .mg-badge.st-bad { background: var(--bad); }
+    .mg-fac-body { display: flex; align-items: center; gap: 1.2rem; margin: 1rem 0; }
+    .mg-mini-ring { width: 98px; height: 98px; flex: 0 0 98px; --hc: var(--idle); background: conic-gradient(var(--hc) calc(var(--p) * 1%), #e9edf5 0); position: relative; }
+    .mg-fac.st-good .mg-mini-ring { --hc: var(--good); } .mg-fac.st-watch .mg-mini-ring { --hc: var(--watch); } .mg-fac.st-bad .mg-mini-ring { --hc: var(--bad); }
+    .mg-mini-ring::before { content: ""; position: absolute; inset: 11px; background: #fff; border-radius: 50%; }
+    .mg-mini-ring b { position: relative; font-size: 1.45rem; font-weight: 800; color: var(--ink); }
+    .mg-mini-ring b small { font-size: .7rem; }
+    .mg-fac dl { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: .55rem .9rem; margin: 0; }
+    .mg-fac dt { font-size: .68rem; color: #94a3b8; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+    .mg-fac dd { margin: 0; font-weight: 800; color: var(--ink); font-size: 1.05rem; }
+    .mg-fac footer { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; padding-top: .8rem; border-top: 1px dashed #e2e8f0; font-size: .78rem; color: #64748b; }
+    .mg-fac footer i { color: var(--brand-600); margin-right: .15rem; } .mg-fac footer b { color: var(--ink); }
+
+    /* line lists */
+    .mg-line { display: grid; grid-template-columns: minmax(110px, 1.1fr) 1.2fr 70px; align-items: center; gap: .8rem; padding: .55rem 0; border-bottom: 1px solid #f1f5f9; }
+    .mg-line:last-child { border-bottom: 0; }
+    .mg-line-name b { display: block; font-size: .9rem; color: var(--ink); }
+    .mg-line-name small { color: #94a3b8; font-size: .73rem; }
+    .mg-line-bar { height: 9px; border-radius: 99px; background: #eef1f6; overflow: hidden; }
+    .mg-line-bar i { display: block; height: 100%; border-radius: 99px; background: var(--idle); }
+    .mg-line-bar i.st-good { background: linear-gradient(90deg, #10b981, #34d399); } .mg-line-bar i.st-watch { background: linear-gradient(90deg, #f59e0b, #fcd34d); }
+    .mg-line-bar i.st-bad, .mg-line-bar i.bad { background: linear-gradient(90deg, #ef4444, #fb923c); }
+    .mg-line-val { text-align: right; } .mg-line-val b { display: block; font-size: .95rem; } .mg-line-val small { color: #94a3b8; font-size: .72rem; }
+    .mg-line-val.st-good b { color: var(--good); } .mg-line-val.st-watch b { color: var(--watch); } .mg-line-val.st-bad b { color: var(--bad); }
+    .mg-reason { padding: .5rem 0; }
+    .mg-reason-top { display: flex; justify-content: space-between; gap: .5rem; margin-bottom: .3rem; font-size: .85rem; }
+    .mg-reason-top b { color: var(--ink); } .mg-reason-top span { color: #94a3b8; font-size: .78rem; white-space: nowrap; }
+
+    /* tables */
+    .mg-table-wrap { overflow: auto; max-height: 560px; }
+    .mg-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .86rem; }
+    .mg-table th { position: sticky; top: 0; z-index: 1; background: #f8fafc; color: #64748b; font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 800; padding: .7rem .8rem; border-bottom: 2px solid #e2e8f0; white-space: nowrap; cursor: pointer; user-select: none; }
+    .mg-table th:hover { color: var(--brand-700); }
+    .mg-table td { padding: .6rem .8rem; border-bottom: 1px solid #f1f5f9; white-space: nowrap; vertical-align: middle; }
+    .mg-table td small { display: block; color: #94a3b8; font-size: .72rem; }
+    .mg-table tbody tr:hover td { background: #f8fafc; }
+    .mg-table .n { text-align: right; font-variant-numeric: tabular-nums; }
+    .mg-pill { display: inline-block; min-width: 48px; text-align: center; padding: .15rem .6rem; border-radius: 999px; font-weight: 800; font-size: .8rem; }
+    .mg-pill.good { background: #dcfce7; color: #166534; } .mg-pill.watch { background: #fef3c7; color: #92400e; } .mg-pill.bad { background: #fee2e2; color: #b91c1c; }
+    .heat td.cell { text-align: center; font-weight: 800; border-left: 2px solid #fff; border-right: 2px solid #fff; border-radius: 8px; }
+    .hot-good { background: #bbf7d0; color: #14532d; } .hot-watch { background: #fde68a; color: #78350f; } .hot-bad { background: #fecaca; color: #7f1d1d; } .empty { background: #f1f5f9; color: #cbd5e1; } .none { background: #f1f5f9; }
+    .mg-legend { display: inline-flex; align-items: center; gap: .4rem; font-size: .76rem; color: #64748b; flex-wrap: wrap; }
+    .mg-legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; margin-left: .5rem; }
+
+    .mg-quick { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; padding-bottom: .5rem; }
+    .mg-quick a, .mg-quick span { display: inline-flex; align-items: center; gap: .5rem; padding: .5rem 1rem; border-radius: 999px; background: #fff; border: 1px solid var(--border-soft); font-weight: 600; font-size: .85rem; color: #475569; }
+    .mg-quick a.mg-dl { background: #16a34a; color: #fff; border-color: #16a34a; } .mg-quick a.mg-dl:hover { background: #15803d; }
+    .mg-quick a { color: var(--brand-700); } .mg-quick a:hover { background: var(--brand-50); }
+
+    @@media (max-width: 992px) { .mg-grid { grid-template-columns: 1fr; } .mg-hero { padding: 1.4rem; } .mg-hero-ring { width: 150px; height: 150px; } .mg-ring-core { width: 116px; height: 116px; } .mg-ring-core b { font-size: 1.8rem; } }
+</style>
+
+<script>
+    (function () {
+        var D = {
+            hourLabels: @Html.Raw(Js(Model.HourLabels)), lineIn: @Html.Raw(Js(Model.HourLineIn)), qcOut: @Html.Raw(Js(Model.HourQcOut)), target: @Html.Raw(Js(Model.HourTarget)),
+            tLabels: @Html.Raw(Js(Model.TrendLabels)), tIn: @Html.Raw(Js(Model.TrendLineIn)), tQc: @Html.Raw(Js(Model.TrendQcOut)), tFc: @Html.Raw(Js(Model.TrendForecast)), tEff: @Html.Raw(Js(Model.TrendEff)),
+            fNames: @Html.Raw(Js(factoryNames)), fFc: @Html.Raw(Js(Model.FactoryCards.Select(f => f.ForecastQty))), fIn: @Html.Raw(Js(Model.FactoryCards.Select(f => f.LineIn))), fQc: @Html.Raw(Js(Model.FactoryCards.Select(f => f.QcOut))),
+            rNames: @Html.Raw(Js(Model.Reasons.Select(r => r.Reason))), rLost: @Html.Raw(Js(Model.Reasons.Select(r => r.LostQty))),
+            lNames: @Html.Raw(Js(Model.LinePerf.Select(l => l.LineNo))), lEff: @Html.Raw(Js(Model.LinePerf.Select(l => l.Eff))), lEffQc: @Html.Raw(Js(Model.LinePerf.Select(l => l.EffQc))), lPph: @Html.Raw(Js(Model.LinePerf.Select(l => l.PcsPerOperatorHour)))
+        };
+        var done = {};
+        function empty(id, icon, text) {
+            var el = document.getElementById(id); if (!el) return true;
+            el.parentNode.innerHTML = '<div class="mg-empty"><i class="fa-regular ' + icon + '"></i> ' + text + '</div>'; return true;
+        }
+        function any(a) { return a.some(function (v) { return v > 0; }); }
+        var grid = { color: "#eef1f6" }, noBorder = { display: false };
+        var legend = { position: "bottom", labels: { usePointStyle: true, boxWidth: 8, font: { weight: "600" } } };
+        function mk(id, cfg) { var el = document.getElementById(id); if (el && window.Chart) new Chart(el.getContext("2d"), cfg); }
+
+        var builders = {
+            md: function () {
+                if (!any(D.lineIn) && !any(D.qcOut)) empty("hourChart", "fa-chart-bar", "No hourly counts for this " + (@(isP ? "true" : "false") ? "period" : "day") + " yet.");
+                else mk("hourChart", { data: { labels: D.hourLabels, datasets: [
+                    { type: "bar", label: "Line out", data: D.lineIn, backgroundColor: "#6366f1", borderRadius: 8, maxBarThickness: 26 },
+                    { type: "bar", label: "QC out", data: D.qcOut, backgroundColor: "#34d399", borderRadius: 8, maxBarThickness: 26 },
+                    { type: "line", label: "Hourly target", data: D.target, borderColor: "#f59e0b", backgroundColor: "#f59e0b", borderWidth: 3, pointRadius: 4, tension: .25, borderDash: [6, 5] }] },
+                    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend: legend }, scales: { y: { beginAtZero: true, grid: grid, border: noBorder }, x: { grid: noBorder } } } });
+
+                if (!any(D.tIn)) empty("trendChart", "fa-chart-bar", "No production in this " + (@(isP ? "true" : "false") ? "period" : "week") + ".");
+                else mk("trendChart", { data: { labels: D.tLabels, datasets: [
+                    { type: "bar", label: "Line out", data: D.tIn, backgroundColor: "#6366f1", borderRadius: 8, maxBarThickness: 28, yAxisID: "y" },
+                    { type: "bar", label: "QC out", data: D.tQc, backgroundColor: "#34d399", borderRadius: 8, maxBarThickness: 28, yAxisID: "y" },
+                    { type: "line", label: "Forecast", data: D.tFc, borderColor: "#f59e0b", borderWidth: 3, pointRadius: 3, borderDash: [6, 5], yAxisID: "y" },
+                    { type: "line", label: "Efficiency %", data: D.tEff, borderColor: "#db2777", backgroundColor: "#db2777", borderWidth: 3, pointRadius: 4, tension: .3, yAxisID: "y1" }] },
+                    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend: legend },
+                        scales: { y: { beginAtZero: true, grid: grid, border: noBorder }, y1: { position: "right", beginAtZero: true, grid: { drawOnChartArea: false }, border: noBorder, ticks: { callback: function (v) { return v + "%"; } } }, x: { grid: noBorder } } } });
+
+                if (!D.fNames.length) empty("factoryChart", "fa-chart-bar", "No factory has output yet.");
+                else mk("factoryChart", { type: "bar", data: { labels: D.fNames, datasets: [
+                    { label: "Forecast", data: D.fFc, backgroundColor: "#fbbf24", borderRadius: 8, maxBarThickness: 34 },
+                    { label: "Line out", data: D.fIn, backgroundColor: "#6366f1", borderRadius: 8, maxBarThickness: 34 },
+                    { label: "QC out", data: D.fQc, backgroundColor: "#34d399", borderRadius: 8, maxBarThickness: 34 }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: legend }, scales: { y: { beginAtZero: true, grid: grid, border: noBorder }, x: { grid: noBorder } } } });
+
+                if (D.rNames.length) {
+                    var total = D.rLost.reduce(function (a, b) { return a + b; }, 0), run = 0;
+                    var cum = D.rLost.map(function (v) { run += v; return total > 0 ? Math.round(run * 100 / total) : 0; });
+                    mk("paretoChart", { data: { labels: D.rNames, datasets: [
+                        { type: "bar", label: "Pieces lost", data: D.rLost, backgroundColor: "#f87171", borderRadius: 8, yAxisID: "y" },
+                        { type: "line", label: "Cumulative %", data: cum, borderColor: "#0f172a", borderWidth: 2, pointRadius: 3, yAxisID: "y1" }] },
+                        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: legend },
+                            scales: { y: { beginAtZero: true, grid: grid, border: noBorder }, y1: { position: "right", min: 0, max: 100, grid: { drawOnChartArea: false }, border: noBorder, ticks: { callback: function (v) { return v + "%"; } } }, x: { grid: noBorder, ticks: { display: false } } } } });
+                }
+            },
+            fm: function () {
+                if (!D.lNames.length) { empty("effChart", "fa-chart-bar", "No lines have output yet."); empty("pphChart", "fa-chart-bar", "No lines have output yet."); return; }
+                var effColors = D.lEff.map(function (v) { return v >= 100 ? "#34d399" : v >= 80 ? "#fbbf24" : "#f87171"; });
+                mk("effChart", { type: "bar", data: { labels: D.lNames, datasets: [
+                    { label: "EFF %", data: D.lEff, backgroundColor: effColors, borderRadius: 8, maxBarThickness: 26 },
+                    { label: "QC EFF %", data: D.lEffQc, backgroundColor: "#c7d2fe", borderRadius: 8, maxBarThickness: 26 },
+                    { type: "line", label: "100% target", data: D.lNames.map(function () { return 100; }), borderColor: "#0f172a", borderDash: [6, 5], borderWidth: 2, pointRadius: 0 }] },
+                    options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: legend }, scales: { x: { beginAtZero: true, grid: grid, border: noBorder, ticks: { callback: function (v) { return v + "%"; } } }, y: { grid: noBorder } } } });
+                var avg = D.lPph.filter(function (v) { return v > 0; });
+                var mean = avg.length ? avg.reduce(function (a, b) { return a + b; }, 0) / avg.length : 0;
+                mk("pphChart", { type: "bar", data: { labels: D.lNames, datasets: [
+                    { label: "Pcs / operator / hour", data: D.lPph, backgroundColor: D.lPph.map(function (v) { return v >= mean ? "#6366f1" : "#fda4af"; }), borderRadius: 8, maxBarThickness: 26 },
+                    { type: "line", label: "Average", data: D.lNames.map(function () { return Math.round(mean * 100) / 100; }), borderColor: "#f59e0b", borderDash: [6, 5], borderWidth: 2, pointRadius: 0 }] },
+                    options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: legend }, scales: { x: { beginAtZero: true, grid: grid, border: noBorder }, y: { grid: noBorder } } } });
+            },
+            sv: function () { }
+        };
+
+        function show(name) {
+            document.querySelectorAll(".mg-panel").forEach(function (p) { p.hidden = p.id !== "panel-" + name; });
+            document.querySelectorAll(".mv").forEach(function (b) { b.classList.toggle("active", b.dataset.panel === name); });
+            if (!done[name]) { done[name] = true; builders[name](); }
+            try { localStorage.setItem("pts-dash-view", name); } catch (e) { }
+        }
+        document.addEventListener("DOMContentLoaded", function () {
+            document.querySelectorAll(".mv").forEach(function (b) { b.addEventListener("click", function () { show(b.dataset.panel); }); });
+            var start = "md";
+            try { start = localStorage.getItem("pts-dash-view") || "md"; } catch (e) { }
+            if (!builders[start]) start = "md";
+            show(start);
+
+            // sortable table
+            var table = document.getElementById("perfTable");
+            if (table) {
+                table.querySelectorAll("th").forEach(function (th, i) {
+                    th.addEventListener("click", function () {
+                        var asc = th.dataset.asc !== "1"; th.dataset.asc = asc ? "1" : "0";
+                        var rows = Array.prototype.slice.call(table.tBodies[0].rows).filter(function (r) { return r.cells.length > 1; });
+                        rows.sort(function (a, b) {
+                            var x = a.cells[i].dataset.v, y = b.cells[i].dataset.v, nx = parseFloat(x), ny = parseFloat(y);
+                            var r = (!isNaN(nx) && !isNaN(ny)) ? nx - ny : String(x).localeCompare(String(y));
+                            return asc ? r : -r;
+                        });
+                        rows.forEach(function (r) { table.tBodies[0].appendChild(r); });
+                    });
+                });
+            }
+        });
+    })();
+</script>

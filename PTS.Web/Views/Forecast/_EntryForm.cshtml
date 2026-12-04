@@ -1,0 +1,134 @@
+@model ForecastEntryViewModel
+
+<div class="form-shell">
+    <div class="form-head">
+        <div class="fh-icon"><i class="fa-solid fa-chart-line"></i></div>
+        <div>
+            <h2>Add a forecast</h2>
+            <p>Choose the factory, line and style, then type how many pieces you expect.</p>
+        </div>
+        <button type="button" class="modal-x" data-bs-dismiss="modal" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <form method="post" id="forecastForm" class="js-once" novalidate>
+        <div class="form-body">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+
+            <div class="form-section">
+                <div class="form-section-title"><span class="step">1</span> Where and when?</div>
+                <div class="row">
+                    <div class="col-md-4 field">
+                        <label>Factory @if (!Model.FactoryLocked) {<span class="req">*</span>}</label>
+                        @if (Model.FactoryLocked)
+                        {
+                            var mine = Model.FactoryOptions.FirstOrDefault();
+                            <input type="text" class="form-control" value="@mine?.FactoryName" readonly />
+                            <input type="hidden" id="factorySelect" name="FactoryId" value="@Model.FactoryId" />
+                            <span class="hint">Your factory.</span>
+                        }
+                        else
+                        {
+                            <select id="factorySelect" asp-for="FactoryId" class="form-select">
+                                <option value="">Choose a factory...</option>
+                                @foreach (var f in Model.FactoryOptions)
+                                {
+                                    <option value="@f.FactoryId">@f.FactoryName (@f.FactoryCode)</option>
+                                }
+                            </select>
+                            <span asp-validation-for="FactoryId" class="text-danger small"></span>
+                        }
+                    </div>
+                    <div class="col-md-4 field">
+                        <label>Line <span class="req">*</span></label>
+                        <select id="lineSelect" asp-for="LineNo" class="form-select" data-selected="@Model.LineNo">
+                            <option value="">Choose a line...</option>
+                        </select>
+                        <span class="hint">Pick a factory first.</span>
+                        <span asp-validation-for="LineNo" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4 field">
+                        <label asp-for="RecordedDate">Date <span class="req">*</span></label>
+                        <input asp-for="RecordedDate" type="date" class="form-control" value="@Model.RecordedDate.ToString("yyyy-MM-dd")" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="form-section-title"><span class="step">2</span> What and how many?</div>
+                <div class="row">
+                    <div class="col-md-6 field">
+                        <label>Style <span class="req">*</span></label>
+                        <input type="text" id="styleSearch" class="form-control caps-input" list="styleList" placeholder="Type a style..." autocomplete="off" />
+                        <datalist id="styleList"></datalist>
+                        <select id="styleSelect" asp-for="StyleId" class="d-none" tabindex="-1">
+                            <option value="">Choose a style...</option>
+                            @foreach (var s in Model.StyleOptions)
+                            {
+                                <option value="@s.StyleId">@s.StyleCode</option>
+                            }
+                        </select>
+                        <span class="hint">Start typing - matching styles appear. Pick one from the list.</span>
+                        <span asp-validation-for="StyleId" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6 field">
+                        <label asp-for="ForecastQty">Forecast quantity <span class="req">*</span></label>
+                        <input asp-for="ForecastQty" type="number" step="0.01" class="form-control" />
+                        <span asp-validation-for="ForecastQty" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save forecast</button>
+            <a asp-action="Index" class="btn btn-outline-secondary js-cancel">Cancel</a>
+            <span class="spacer"></span>
+            <span class="note"><span style="color:#e11d48">*</span> required</span>
+        </div>
+    </form>
+</div>
+
+<script>
+    (function () {
+        var factoryOptions = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.FactoryOptions));
+        var factorySelect = document.getElementById("factorySelect");
+        var lineSelect = document.getElementById("lineSelect");
+
+        function populateLines() {
+            var factory = factoryOptions.find(function (f) { return f.FactoryId == factorySelect.value; });
+            lineSelect.innerHTML = '<option value="">Choose a line...</option>';
+            if (!factory) return;
+            factory.Lines.forEach(function (l) {
+                var opt = document.createElement("option");
+                opt.value = l;
+                opt.textContent = l;
+                lineSelect.appendChild(opt);
+            });
+        }
+        factorySelect.addEventListener("change", populateLines);
+        populateLines();
+        if (lineSelect.dataset.selected) lineSelect.value = lineSelect.dataset.selected;
+
+        // type-to-search style: the visible box suggests matches, the hidden select keeps the chosen id
+        var styleSelect = document.getElementById("styleSelect");
+        var styleSearch = document.getElementById("styleSearch");
+        var styleList = document.getElementById("styleList");
+        Array.prototype.forEach.call(styleSelect.options, function (o) {
+            if (!o.value) return;
+            var d = document.createElement("option");
+            d.value = o.textContent.trim();
+            styleList.appendChild(d);
+        });
+        var cur = styleSelect.options[styleSelect.selectedIndex];
+        styleSearch.value = cur && cur.value ? cur.textContent.trim() : "";
+        styleSearch.addEventListener("input", function () {
+            var v = styleSearch.value.trim().toLowerCase();
+            var found = "";
+            Array.prototype.forEach.call(styleSelect.options, function (o) {
+                if (o.value && o.textContent.trim().toLowerCase() === v) found = o.value;
+            });
+            styleSelect.value = found;
+        });
+        styleSearch.addEventListener("blur", function () { if (!styleSelect.value) styleSearch.value = ""; });
+    })();
+</script>

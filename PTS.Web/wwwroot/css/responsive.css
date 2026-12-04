@@ -1,0 +1,182 @@
+/* ===========================================================
+   PTS responsive layer - phones, tablets, laptops, large monitors.
+   Loaded LAST (after polish.css). Remove its <link> in Views/Shared/_Layout.cshtml to undo it.
+   Breakpoints: 1700+ (big screens) | <=1200 | <=992 (tablet: menu slides in) | <=768 | <=576 (phone) | <=400
+   =========================================================== */
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+img, svg, canvas, video { max-width: 100%; }
+.content-area { width: 100%; max-width: 1920px; margin-inline: auto; }
+.main-area { padding-bottom: env(safe-area-inset-bottom); }
+@supports (height: 100dvh) { .main-area { height: 100dvh; } .sidebar { height: 100dvh; } }
+
+/* never let a grid force the page wider than the screen */
+.rec-grid, .prod-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); }
+.factory-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.simple-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+.mg-factories { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.mg-grid.three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.summary-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+
+/* ---------- Large monitors: a little bigger so it reads from a distance ---------- */
+@media (min-width: 1700px) { html { font-size: 17px; } }
+@media (min-width: 2200px) { html { font-size: 19px; } .content-area { max-width: 2200px; } }
+
+/* ---------- Laptops ---------- */
+@media (max-width: 1200px) {
+    .content-area { padding: 1.5rem 1.4rem 2.5rem; }
+    .mg-grid { grid-template-columns: 1fr; }
+}
+
+/* ---------- Tablets and below: the menu slides in over the page ---------- */
+@media (max-width: 992px) {
+    .sidebar {
+        position: fixed !important; top: 0; left: 0; z-index: 1050; width: min(300px, 86vw) !important;
+        transform: translateX(-104%); transition: transform .3s cubic-bezier(.4, 0, .2, 1); box-shadow: none;
+    }
+    .sidebar.open { transform: none; box-shadow: 14px 0 50px -10px rgba(8, 15, 30, .6); }
+    .sidebar.collapsed { width: min(300px, 86vw) !important; }
+    .sidebar.collapsed .lbl, .sidebar.collapsed .sidebar-brand-text { display: inline !important; }
+    .sidebar.collapsed .sidebar-section-label { display: block !important; }
+    .sidebar.collapsed .sidebar-link .ico { margin: 0; }
+    .sidebar-backdrop { position: fixed; inset: 0; z-index: 1040; background: rgba(15, 23, 42, .55); backdrop-filter: blur(2px); opacity: 0; pointer-events: none; transition: opacity .3s; }
+    body.nav-open .sidebar-backdrop { opacity: 1; pointer-events: auto; }
+    body.nav-open { overflow: hidden; }
+    .sidebar-link { padding-top: .75rem; padding-bottom: .75rem; }
+
+    .sidebar-toggle-btn { width: 44px; height: 44px; font-size: 1.2rem; }
+    .topbar { gap: .6rem; padding: .6rem 1rem; }
+    .topbar-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.1rem; }
+    .topbar-title::after { display: none; }
+
+    /* tables scroll sideways inside their card instead of squashing */
+    .data-card, .card-panel { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .data-table, .table-modern, .style-table { min-width: 680px; }
+    .mg-card.p-0 { overflow: hidden; }
+
+    .prod-layout { grid-template-columns: 1fr; }
+    .mg-hero { padding: 1.4rem; }
+}
+
+/* ---------- Large phones / small tablets ---------- */
+@media (max-width: 768px) {
+    .content-area { padding: 1rem .9rem 2rem; }
+
+    /* toolbars stack and use the full width */
+    .page-toolbar, .data-toolbar { flex-direction: column; align-items: stretch; gap: .6rem; }
+    .page-toolbar > form, .data-toolbar > form { width: 100%; }
+    .page-toolbar form { flex-wrap: wrap; }
+    .search-box { flex: 1 1 100%; min-width: 0; }
+    .page-toolbar .ms-auto, .data-toolbar .ms-auto { margin-left: 0 !important; width: 100%; justify-content: center; }
+    .page-toolbar .btn, .data-toolbar .btn, .btn-excel, .btn-pdf { min-height: 44px; }
+
+    /* date bar fills the row, filters become full width */
+    .date-nav { width: 100%; flex-wrap: nowrap; }
+    .dn-date { flex: 1; min-width: 0; padding: .45rem .8rem; }
+    .dn-date b { font-size: 1.05rem; }
+    .dn-arrow { flex: 0 0 44px; }
+    .dr-select, .dr-po { width: 100% !important; min-width: 0 !important; }
+    .date-nav:has(.dr-select) { flex-wrap: wrap; }
+
+    /* tabs scroll sideways like a phone app */
+    .region-tabs, .region-tabs.mg-scope { display: flex; max-width: 100%; flex-wrap: nowrap !important; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; border-radius: 18px; }
+    .region-tabs::-webkit-scrollbar { display: none; }
+    .region-tabs .rt { flex: 0 0 auto; white-space: nowrap; }
+
+    .summary-row { grid-template-columns: repeat(2, 1fr); gap: .7rem; }
+    .summary-tile { min-height: 92px; padding: .9rem 1rem; border-radius: 18px; }
+    .summary-tile .st-value { font-size: 1.6rem; }
+    .summary-tile .st-icon { font-size: 2rem; }
+
+    /* inputs: 16px stops phones zooming in, taller targets */
+    .form-control, .form-select, input, select, textarea { font-size: 16px; }
+    .form-control, .form-select { min-height: 44px; }
+    .btn { min-height: 42px; }
+    .fc-btn { min-height: 38px; }
+
+    /* popups use the whole screen */
+    .modal-dialog { margin: .5rem; max-width: calc(100vw - 1rem); }
+    .form-shell { max-width: 100% !important; }
+
+    /* the dashboard */
+    .mg-hero { flex-direction: column; text-align: center; justify-content: center; }
+    .mg-date-nav, .mg-hero-chips { justify-content: center; }
+    .mg-hero-text { max-width: 100%; }
+    .mg-hero-ring { width: 150px; height: 150px; }
+    .mg-ring-core { width: 116px; height: 116px; } .mg-ring-core b { font-size: 1.8rem; }
+    .mg-kpis { grid-template-columns: repeat(2, 1fr); gap: .7rem; }
+    .mg-kpi { padding: .9rem 1rem; } .mg-kpi b { font-size: 1.6rem; } .mg-kpi .ico { width: 36px; height: 36px; }
+    .mg-views { grid-template-columns: 1fr; }
+    .mg-chart { height: 250px; } .mg-chart.tall { height: 300px; }
+    .mg-card { padding: 1rem; border-radius: 18px; }
+    .mg-insights { grid-template-columns: 1fr 1fr; }
+    .mg-line { grid-template-columns: 1fr 1fr 64px; gap: .5rem; }
+
+    /* Input Recorder: the line rail becomes a sideways strip */
+    .line-rail { position: static; max-height: none; flex-direction: row; overflow-x: auto; padding: .6rem; border-radius: 18px; }
+    .lr-title, .lr-all { flex: 0 0 auto; white-space: nowrap; align-self: center; }
+    .lr-search { flex: 0 0 210px; }
+    .lr-item { flex: 0 0 auto; width: 210px; }
+    .lr-none { flex: 0 0 auto; align-self: center; }
+
+    .lpager { justify-content: center; text-align: center; }
+    .lp-info { width: 100%; }
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 576px) {
+    .content-area { padding: .8rem .7rem 2rem; }
+    .topbar { padding: .5rem .7rem; }
+    .topbar-user > span:not(.topbar-avatar) { display: none; }
+    .topbar-user { padding: .2rem .35rem .2rem .25rem; gap: .35rem; }
+    .topbar-user .btn { font-size: 0; padding: .4rem .6rem; }
+    .topbar-user .btn i { font-size: 1rem; }
+    #themeMenu { max-width: calc(100vw - 1.5rem); right: 0; }
+
+    .rec-grid, .prod-grid, .factory-grid, .simple-grid, .mg-factories { grid-template-columns: 1fr; }
+    .rc-head { flex-wrap: wrap; gap: .5rem; }
+    .row-actions, .fc-foot, .rc-foot { flex-wrap: wrap; }
+    .row-actions > *, .fc-foot > *, .rc-foot > * { flex: 1 1 auto; }
+
+    /* popup forms: one or two fields per row */
+    .form-shell .row > [class*="col-3"] { flex: 0 0 50%; max-width: 50%; }
+    .form-shell .row > [class*="col-6"], .form-shell .row > [class*="col-4"] { flex: 0 0 100%; max-width: 100%; }
+    .modal-dialog { margin: 0; max-width: 100vw; min-height: 100%; }
+    .modal-content { min-height: 100dvh; border-radius: 0; }
+
+    .mg-hero { padding: 1.1rem; border-radius: 20px; }
+    .mg-hero h1 { font-size: 1.25rem; }
+    .mg-date b { font-size: 1rem; }
+    .mg-insights { grid-template-columns: 1fr; }
+    .mg-fac-body { flex-direction: column; align-items: stretch; text-align: center; }
+    .mg-mini-ring { align-self: center; }
+    .mg-fac footer { justify-content: center; }
+    .mg-table th, .mg-table td { padding: .5rem .55rem; font-size: .8rem; }
+    .mg-quick a, .mg-quick span { font-size: .78rem; padding: .4rem .75rem; }
+
+    .dr-head .dr-chip { font-size: .78rem; }
+    .dr-bar { min-width: 90px; }
+    .login-container { margin: 10px; }
+}
+
+/* ---------- Small phones ---------- */
+@media (max-width: 400px) {
+    .summary-row, .mg-kpis { grid-template-columns: 1fr; }
+    .lr-item, .lr-search { width: 180px; flex-basis: 180px; }
+    .pager .pg, .lpager .pg { min-width: 34px; height: 34px; }
+    .mg-hero-ring { width: 130px; height: 130px; } .mg-ring-core { width: 100px; height: 100px; } .mg-ring-core b { font-size: 1.5rem; }
+}
+
+/* ---------- Landscape phones: keep the menu and popups usable ---------- */
+@media (max-height: 480px) and (orientation: landscape) {
+    .mg-hero { padding: .9rem 1.2rem; } .mg-hero-ring { width: 110px; height: 110px; } .mg-ring-core { width: 84px; height: 84px; } .mg-ring-core b { font-size: 1.3rem; }
+    .modal-content { min-height: auto; }
+}
+
+/* ---------- Touch screens: no hover lifts, bigger targets ---------- */
+@media (hover: none) {
+    .mg-kpi:hover, .mg-fac:hover, .summary-tile:hover, .rec-card:hover, .mv:hover, .lr-item:hover { transform: none; }
+    .lr-item, .mv, .sidebar-link, .rt, .pager .pg, .lpager .pg { min-height: 44px; }
+}
+
+@media print { .sidebar, .topbar, .sidebar-backdrop, .line-rail { display: none !important; } .main-area { height: auto; overflow: visible; } }

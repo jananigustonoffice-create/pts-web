@@ -1,0 +1,426 @@
+@model ProductionBoardViewModel
+@inject PTS.Web.Services.ColourSwatchService Swatches
+@{
+    ViewData["Title"] = "Input Recorder";
+
+    var day = Model.Date;
+    var canForecast = (await Access.CanAsync(User, "InputRecorder", ScreenRight.Edit));
+    var canHour = canForecast;
+    var myFactory = ViewData["MyFactory"] as string;
+    string TabId(int i) => "pr-pane-" + i;
+
+    var pdf = new
+    {
+        title = "Input Recorder",
+        subtitle = day.ToString("dddd, dd MMM yyyy"),
+        fileName = "Input-Recorder-" + day.ToString("yyyy-MM-dd"),
+        landscape = true,
+        user = User.Identity?.Name,
+        sections = Model.Factories.Select(f => new
+        {
+            heading = f.FactoryName,
+            note = f.Cards.Sum(c => c.PlanQty).ToString("N0") + " planned . " + f.Cards.Sum(c => c.TotalQCOut).ToString("N0") + " done",
+            columns = new[] { "Line", "Style", "PO", "Plan", "Forecast", "Line-out", "QC-out", "Done" },
+            rightColumns = new[] { 3, 4, 5, 6, 7 },
+            rows = f.Cards.Select(c => new[]
+            {
+                c.LineNo, c.StyleCode, string.Join(", ", c.Pos.Select(p => p.PONumber)),
+                c.PlanQty.ToString("N0"), c.ForecastQty.HasValue ? c.ForecastQty.Value.ToString("N0") : "-",
+                c.TotalLineIn.ToString("N0"), c.TotalQCOut.ToString("N0"), c.DonePercent + "%"
+            }),
+            foot = new[] { "", "", "Total", f.Cards.Sum(c => c.PlanQty).ToString("N0"), f.Cards.Sum(c => c.ForecastQty ?? 0).ToString("N0"),
+                f.Cards.Sum(c => c.TotalLineIn).ToString("N0"), f.Cards.Sum(c => c.TotalQCOut).ToString("N0"), "" }
+        })
+    };
+}
+
+<div class="data-toolbar">
+    <form method="get" id="searchForm" class="date-nav">
+        <a asp-action="Index" asp-route-date="@day.AddDays(-1).ToString("yyyy-MM-dd")" class="dn-arrow" title="Previous day" aria-label="Previous day"><i class="fa-solid fa-chevron-left"></i></a>
+        <label class="dn-date" title="Click to pick another date">
+            <i class="fa-regular fa-calendar-days"></i>
+            <span><small>@day.ToString("dddd")@(day.Date == DateTime.Today ? " - TODAY" : "")</small><b>@day.ToString("dd MMM yyyy")</b></span>
+            <input type="date" id="dateInput" name="date" value="@day.ToString("yyyy-MM-dd")" onchange="this.form.submit()" />
+        </label>
+        <a asp-action="Index" asp-route-date="@day.AddDays(1).ToString("yyyy-MM-dd")" class="dn-arrow" title="Next day" aria-label="Next day"><i class="fa-solid fa-chevron-right"></i></a>
+        @if (day.Date != DateTime.Today)
+        {
+            <a asp-action="Index" class="btn btn-outline-primary">Today</a>
+        }
+    </form>
+
+    @if (Model.Factories.Any())
+    {
+        <a asp-controller="HourlyReport" asp-action="Index" asp-route-date="@day.ToString("yyyy-MM-dd")" class="btn btn-excel ms-auto" title="The Hourly Production Excel sheet of this day"><i class="fa-solid fa-file-excel"></i> Hourly Excel</a>
+        <button type="button" class="btn btn-pdf" data-pdf="download" title="Download the day as a PDF"><i class="fa-solid fa-file-pdf"></i> Download Plan</button>
+        <button type="button" class="btn btn-pdf" data-pdf="share" title="Share the PDF"><i class="fa-solid fa-share-nodes"></i> Share</button>
+    }
+    @if ((await Access.CanAsync(User, "InputRecorder", ScreenRight.Edit)))
+    {
+        <a asp-controller="LineInRecord" asp-action="Entry" class="btn btn-primary @(Model.Factories.Any() ? "" : "ms-auto")" data-form-modal data-modal-size="xl"><i class="fa-solid fa-plus"></i> Add plan</a>
+    }
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success">@success</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+@if (!Model.Factories.Any())
+{
+    <div class="data-card">
+        <div class="empty-state">
+            <i class="fa-regular fa-folder-open"></i>
+            <strong>No plan for this day yet</strong>
+            Click <b>Add plan</b> to plan a line for this day. The forecast and the hourly counts then appear on the same card.
+        </div>
+    </div>
+}
+else
+{
+    <div class="region-tabs" id="factoryTabs" role="tablist" aria-label="Show lines by factory">
+        @for (var i = 0; i < Model.Factories.Count; i++)
+        {
+            <button type="button" class="rt @(i == 0 ? "active" : "")" data-pane="@TabId(i)" data-name="@Model.Factories[i].FactoryName" role="tab" aria-selected="@(i == 0 ? "true" : "false")"><i class="fa-regular fa-building"></i> @Model.Factories[i].FactoryName <span>@Model.Factories[i].Cards.Count</span></button>
+        }
+    </div>
+
+    <p class="list-hint">
+        <i class="fa-solid fa-circle-info"></i>
+        <span>Each card is one line: the <b>plan</b>, the <b>forecast</b> (cannot be more than the plan) and the <b>hourly counts</b>. Click an <b>hour box</b> to enter its line-out and QC-out. A red card needs attention.</span>
+    </p>
+
+    <form id="tokenForm" class="d-none">@Html.AntiForgeryToken()</form>
+
+    @for (var i = 0; i < Model.Factories.Count; i++)
+    {
+        var f = Model.Factories[i];
+        <div class="factory-pane" id="@TabId(i)" role="tabpanel" style="@(i == 0 ? "" : "display:none")">
+            <div class="summary-row">
+                <div class="summary-tile"><div class="st-icon"><i class="fa-solid fa-boxes-stacked"></i></div><div><div class="st-value">@f.Cards.Sum(c => c.PlanQty).ToString("N0")</div><div class="st-label">Plan pieces</div></div></div>
+                <div class="summary-tile amber"><div class="st-icon"><i class="fa-solid fa-chart-line"></i></div><div><div class="st-value">@f.Cards.Sum(c => c.ForecastQty ?? 0).ToString("N0")</div><div class="st-label">Forecast pieces</div></div></div>
+                <div class="summary-tile green"><div class="st-icon"><i class="fa-solid fa-circle-check"></i></div><div><div class="st-value">@f.Cards.Sum(c => c.TotalQCOut).ToString("N0")</div><div class="st-label">Done (QC out)</div></div></div>
+                <div class="summary-tile teal"><div class="st-icon"><i class="fa-solid fa-diagram-project"></i></div><div><div class="st-value">@f.Cards.Select(c => c.LineNo).Distinct().Count()</div><div class="st-label">Lines</div></div></div>
+            </div>
+
+            <div class="prod-layout">
+            <aside class="line-rail" aria-label="Lines">
+                <div class="lr-title"><i class="fa-solid fa-diagram-project"></i> Lines <span>@f.Cards.Count</span></div>
+                <div class="lr-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" class="lr-q" placeholder="Search line or style..." aria-label="Search lines" /></div>
+                <button type="button" class="lr-all" title="Show the cards in their normal order"><i class="fa-solid fa-arrow-rotate-left"></i> Normal order</button>
+                @foreach (var rc in f.Cards)
+                {
+                    <button type="button" data-text="@((rc.LineNo + " " + rc.StyleCode).ToLowerInvariant())" class="lr-item @(rc.NeedsAttention ? "bad" : rc.NoPlan ? "noplan" : rc.TotalLineIn > 0 ? "run" : "")" data-line="@rc.LineNo" data-style="@rc.StyleId" title="Click to bring this line to the top">
+                        <span class="lr-dot"></span>
+                        <span class="lr-name"><b>@rc.LineNo</b><small>Style @rc.StyleCode</small></span>
+                    </button>
+                }
+                <div class="lr-none" hidden><i class="fa-regular fa-face-frown"></i> No line found</div>
+            </aside>
+            <div class="rec-grid prod-grid">
+                @foreach (var c in f.Cards)
+                {
+                    <article class="rec-card prod-card @(c.NeedsAttention ? "over" : "") @(c.NoPlan ? "noplan" : "")" data-factory="@c.FactoryId" data-line="@c.LineNo" data-style="@c.StyleId" data-plan="@c.PlanQty" data-i="@f.Cards.IndexOf(c)">
+                        <header class="rc-head">
+                            <div>
+                                <span class="rc-line"><i class="fa-solid fa-diagram-project"></i> @c.LineNo</span>
+                                <span class="rc-date">Style <b>@c.StyleCode</b></span>
+                            </div>
+                            <div class="rc-total"><b>@c.PlanQty.ToString("N0")</b><span>plan pieces</span></div>
+                        </header>
+
+                        <div class="rc-what">
+                            <div class="rc-po"><small>PO number@(c.Pos.Count > 1 ? "s" : "")</small><b>@string.Join(", ", c.Pos.Select(p => p.PONumber))</b></div>
+                            <div class="rc-style">
+                                <small>Colour</small>
+                                <div>
+                                    @if (!c.Colours.Any()) { <span class="text-muted">-</span> }
+                                    @foreach (var colour in c.Colours)
+                                    {
+                                        var sw = Swatches.Background(colour);
+                                        <span class="rc-colour"><i class="swatch@(sw is null ? " swatch-none" : "")" style="@(sw is null ? null : "background:" + sw)"></i>@colour</span>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="prod-stats">
+                            <div class="ps-box">
+                                <small>Forecast</small>
+                                @if (canForecast && !c.NoPlan)
+                                {
+                                    <input type="number" min="0" max="@c.PlanQty" step="1" class="prod-fc" value="@(c.ForecastQty.HasValue ? c.ForecastQty.Value.ToString("0.##") : "")" placeholder="Max @c.PlanQty.ToString("N0")" title="Forecast - cannot be more than the plan (@c.PlanQty.ToString("N0"))" />
+                                    <em class="ps-state">@(c.ForecastQty.HasValue ? "saved" : "type here")</em>
+                                }
+                                else
+                                {
+                                    <b>@(c.ForecastQty.HasValue ? c.ForecastQty.Value.ToString("N0") : "-")</b>
+                                }
+                            </div>
+                            <div class="ps-box"><small>Line-out</small><b>@c.TotalLineIn.ToString("N0")</b></div>
+                            <div class="ps-box ps-done"><small>QC out (done)</small><b>@c.TotalQCOut.ToString("N0")</b></div>
+                        </div>
+
+                        <div class="rc-prog" title="Done (QC out) compared with the plan">
+                            <div class="rc-bar"><i style="width:@(c.DonePercent)%"></i></div>
+                            <span><b>@c.TotalQCOut.ToString("N0")</b> of @c.PlanQty.ToString("N0") done (@(c.DonePercent)%)</span>
+                        </div>
+
+                        <div class="prod-line @(c.HasLineDetails ? "" : "empty")">
+                            @if (c.HasLineDetails)
+                            {
+                                <div class="pl-group"><small>SMV</small><span>Sewing <b>@c.SewingSmv.ToString("0.##")</b></span><span>Helper <b>@c.HelperSmv.ToString("0.##")</b></span><span>Other <b>@c.OtherSmv.ToString("0.##")</b></span></div>
+                                <div class="pl-group"><small>Present</small><span>MO <b>@c.PresentMo.ToString("0.##")</b></span><span>Helper <b>@c.PresentHelper.ToString("0.##")</b></span></div>
+                                <div class="pl-group"><small>Layout</small><span>MO <b>@c.LayoutMo.ToString("0.##")</b></span><span>Helper <b>@c.LayoutHelper.ToString("0.##")</b></span></div>
+                            }
+                            else
+                            {
+                                <i class="pl-icon fa-solid fa-gauge-high"></i>
+                                <span class="pl-msg"><b>Line details are empty</b>SMV, present and layout operators are not entered yet.</span>
+                                @if (canForecast && c.Pos.Any())
+                                {
+                                    <a asp-controller="Production" asp-action="LineDetails" asp-route-date="@day.ToString("yyyy-MM-dd")" asp-route-factoryId="@c.FactoryId" asp-route-lineNo="@c.LineNo" asp-route-styleId="@c.StyleId" class="pl-fill" data-form-modal data-modal-size="lg"><i class="fa-solid fa-pen-to-square"></i> Enter now</a>
+                                }
+                            }
+                        </div>
+
+                        @if (c.ExpectedPerHour > 0)
+                        {
+                            <div class="prod-target"><i class="fa-solid fa-bullseye"></i><span>Target per hour</span><b>@c.ExpectedPerHour.ToString("N0")</b><em>pieces</em></div>
+                        }
+                        else
+                        {
+                            <div class="prod-target none"><i class="fa-solid fa-bullseye"></i><span>Type a forecast to see the target per hour</span></div>
+                        }
+
+                        <div class="prod-hours" aria-label="Hourly counts">
+                            @foreach (var h in c.Hours)
+                            {
+                                var hourTitle = h.Recorded ? $"Hour {h.Hour}: line-out {h.LineIn}, QC-out {h.QCOut}. Click to change." : $"Hour {h.Hour}: not entered. Click to enter.";
+                                if (canHour && c.Pos.Any())
+                                {
+                                    <a asp-controller="Production" asp-action="Hour" asp-route-date="@day.ToString("yyyy-MM-dd")" asp-route-factoryId="@c.FactoryId" asp-route-lineNo="@c.LineNo" asp-route-styleId="@c.StyleId" asp-route-hour="@h.Hour"
+                                       class="ph clickable @(h.Recorded ? (h.Low ? "low" : "ok") : "empty")" title="@hourTitle" data-form-modal>
+                                        <small>H@(h.Hour)</small><b>@(h.Recorded ? h.QCOut.ToString("N0") : "+")</b>
+                                    </a>
+                                }
+                                else
+                                {
+                                    <span class="ph @(h.Recorded ? (h.Low ? "low" : "ok") : "empty")" title="@hourTitle">
+                                        <small>H@(h.Hour)</small><b>@(h.Recorded ? h.QCOut.ToString("N0") : "-")</b>
+                                    </span>
+                                }
+                            }
+                        </div>
+
+                        @if (c.NoPlan)
+                        {
+                            <div class="prod-noplan"><i class="fa-solid fa-circle-info"></i> <span>These hourly counts were entered before a plan was recorded for this line. Add the plan for this line and style so the forecast and progress work.</span></div>
+                        }
+                        @if (c.ForecastOverPlan)
+                        {
+                            <div class="rc-over pr-over-fc"><i class="fa-solid fa-triangle-exclamation"></i> The forecast is more than the plan. It can be at most <b>@c.PlanQty.ToString("N0")</b>.</div>
+                        }
+                        @if (c.HasLowHour)
+                        {
+                            <div class="rc-over"><i class="fa-solid fa-triangle-exclamation"></i> Some hours are below the target of <b>@c.ExpectedPerHour.ToString("N0")</b> (red hours).</div>
+                        }
+
+                        <details class="prod-records">
+                            <summary><i class="fa-solid fa-list"></i> Plan details <span>@c.Records.Count</span></summary>
+                            @foreach (var r in c.Records)
+                            {
+                                <div class="pr-rec">
+                                    <div class="pr-rec-head">
+                                        <span class="po-no">PO @r.PONumber</span>
+                                        @if (!string.IsNullOrEmpty(r.ColorCode))
+                                        {
+                                            var sw2 = Swatches.Background(r.ColorCode);
+                                            <span class="rc-colour"><i class="swatch@(sw2 is null ? " swatch-none" : "")" style="@(sw2 is null ? null : "background:" + sw2)"></i>@r.ColorCode</span>
+                                        }
+                                        <b class="pr-rec-total">@r.Total.ToString("N0") pieces</b>
+                                    </div>
+                                    @if (r.PoTotal > 0)
+                                    {
+                                        <div class="rc-sizes">
+                                            <span class="rc-size"><small>Order qty</small><b>@r.PoTotal.ToString("N0")</b></span>
+                                        </div>
+                                    }
+                                    @if (r.PoTotal > 0)
+                                    {
+                                        <div class="rc-prog" title="Planned so far for this PO, on all days">
+                                            <div class="rc-bar"><i style="width:@(r.PoPercent)%"></i></div>
+                                            <span><b>@r.PoSent.ToString("N0")</b> of @r.PoTotal.ToString("N0") planned for this PO (@(r.PoPercent)%)</span>
+                                        </div>
+                                    }
+                                    @if (canForecast || (await Access.CanAsync(User, "InputRecorder", ScreenRight.Delete)))
+                                    {
+                                        <div class="pr-rec-actions">
+                                            @if (canForecast)
+                                            {
+                                                <a asp-action="Entry" asp-route-copyFrom="@r.LineInRecordId" class="fc-btn add" data-form-modal data-modal-size="xl" title="Move the unfinished quantity to the next production day"><i class="fa-solid fa-calendar-plus"></i> Move to next day</a>
+                                                <a asp-action="Entry" asp-route-id="@r.LineInRecordId" class="fc-btn" data-form-modal data-modal-size="xl"><i class="fa-solid fa-pen"></i> Edit</a>
+                                            }
+                                            @if (await Access.CanAsync(User, "InputRecorder", ScreenRight.Delete))
+                                            {
+                                                <form asp-action="Delete" asp-route-id="@r.LineInRecordId" method="post" onsubmit="return confirm('Delete this plan record? This cannot be undone.');">
+                                                    <button type="submit" class="fc-btn danger"><i class="fa-solid fa-trash-can"></i> Delete</button>
+                                                </form>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </details>
+
+                        @if (canForecast && c.Records.Any())
+                        {
+                            <form asp-action="DeleteLinePlan" method="post" class="rc-delplan" onsubmit="return confirm('Delete the whole plan of line @c.LineNo (style @c.StyleCode) for @day.ToString("dd MMM yyyy")? @c.Records.Count plan record(s) will be removed. This cannot be undone.');">
+                                <input type="hidden" name="date" value="@day.ToString("yyyy-MM-dd")" />
+                                @foreach (var r in c.Records) { <input type="hidden" name="ids" value="@r.LineInRecordId" /> }
+                                <button type="submit" class="fc-btn danger" title="Delete the plan of this line for this day"><i class="fa-solid fa-trash-can"></i> Delete plan</button>
+                            </form>
+                        }
+
+                        @if (canHour && c.Pos.Any())
+                        {
+                            <footer class="rc-foot">
+                                <a asp-controller="Production" asp-action="Hour" asp-route-date="@day.ToString("yyyy-MM-dd")" asp-route-factoryId="@c.FactoryId" asp-route-lineNo="@c.LineNo" asp-route-styleId="@c.StyleId" class="fc-btn add rc-next" data-form-modal data-modal-size="lg"><i class="fa-solid fa-clock"></i> Add hourly count</a>
+                                @if (canForecast)
+                                {
+                                    <a asp-controller="Production" asp-action="LineDetails" asp-route-date="@day.ToString("yyyy-MM-dd")" asp-route-factoryId="@c.FactoryId" asp-route-lineNo="@c.LineNo" asp-route-styleId="@c.StyleId" class="fc-btn" data-form-modal data-modal-size="lg"><i class="fa-solid fa-gauge-high"></i> Line details</a>
+                                }
+                            </footer>
+                        }
+                    </article>
+                }
+            </div>
+            </div>
+        </div>
+    }
+}
+
+@section Scripts {
+    <script type="application/json" id="pdfData">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(pdf))</script>
+    <script src="~/js/pdfreport.js" asp-append-version="true"></script>
+    <script>
+        // Factory tabs
+        (function () {
+            var tabs = document.querySelectorAll("#factoryTabs .rt");
+            var panes = document.querySelectorAll(".factory-pane");
+            function select(id) {
+                panes.forEach(function (p) { p.style.display = p.id === id ? "" : "none"; });
+                tabs.forEach(function (t) {
+                    var on = t.getAttribute("data-pane") === id;
+                    t.classList.toggle("active", on);
+                    t.setAttribute("aria-selected", on ? "true" : "false");
+                });
+                try { sessionStorage.setItem("pts.inputFactory", id); } catch (e) { }
+            }
+            tabs.forEach(function (t) { t.addEventListener("click", function () { select(t.getAttribute("data-pane")); }); });
+            var saved = null;
+            try { saved = sessionStorage.getItem("pts.inputFactory"); } catch (e) { }
+            if (saved && document.getElementById(saved)) select(saved);
+            else {
+                var mine = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(myFactory ?? ""));
+                if (mine) tabs.forEach(function (t) { if (t.getAttribute("data-name") === mine) select(t.getAttribute("data-pane")); });
+            }
+        })();
+
+        // Line rail: a clicked line brings its card to the top
+        (function () {
+            document.querySelectorAll(".prod-layout").forEach(function (layout) {
+                var grid = layout.querySelector(".prod-grid"), items = layout.querySelectorAll(".lr-item"), all = layout.querySelector(".lr-all");
+                var q = layout.querySelector(".lr-q"), none = layout.querySelector(".lr-none");
+                if (q) q.addEventListener("input", function () {
+                    var term = q.value.trim().toLowerCase(), shown = 0;
+                    items.forEach(function (i) {
+                        var ok = !term || i.getAttribute("data-text").indexOf(term) >= 0;
+                        i.style.display = ok ? "" : "none";
+                        if (ok) shown++;
+                    });
+                    if (none) none.hidden = shown > 0;
+                });
+                function mark(item) { items.forEach(function (i) { i.classList.toggle("sel", i === item); }); }
+                items.forEach(function (item) {
+                    item.addEventListener("click", function () {
+                        var card = Array.prototype.find.call(grid.querySelectorAll(".prod-card"), function (c) {
+                            return c.getAttribute("data-line") === item.getAttribute("data-line") && c.getAttribute("data-style") === item.getAttribute("data-style");
+                        });
+                        if (!card) return;
+                        grid.insertBefore(card, grid.firstElementChild);
+                        grid.querySelectorAll(".prod-card.picked").forEach(function (c) { c.classList.remove("picked"); });
+                        card.classList.add("picked");
+                        mark(item);
+                        var y = grid.getBoundingClientRect().top + window.pageYOffset - 90;
+                        window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+                    });
+                });
+                if (all) all.addEventListener("click", function () {
+                    var cards = Array.prototype.slice.call(grid.querySelectorAll(".prod-card"));
+                    cards.sort(function (a, b) { return (+a.getAttribute("data-i")) - (+b.getAttribute("data-i")); }).forEach(function (c) { c.classList.remove("picked"); grid.appendChild(c); });
+                    mark(null);
+                });
+            });
+        })();
+
+        // the big date opens the calendar
+        document.querySelectorAll(".dn-date").forEach(function (l) {
+            l.addEventListener("click", function (e) {
+                var i = l.querySelector("input");
+                if (i && i.showPicker) { e.preventDefault(); try { i.showPicker(); } catch (x) { } }
+            });
+        });
+
+        // Forecast typed on a card: never more than the plan, saved as soon as the box is left
+        (function () {
+            var token = document.querySelector("#tokenForm input[name=__RequestVerificationToken]");
+            var date = document.getElementById("dateInput").value;
+            document.querySelectorAll(".prod-card .prod-fc").forEach(function (inp) {
+                var card = inp.closest(".prod-card"), state = card.querySelector(".ps-state");
+                var plan = parseFloat(card.getAttribute("data-plan")) || 0;
+                var last = inp.value;
+
+                inp.addEventListener("beforeinput", function (e) {
+                    if (!e.data || e.inputType !== "insertText" || !/^\d+$/.test(e.data)) return;
+                    var s = inp.selectionStart, t = inp.selectionEnd, val = inp.value;
+                    var next = (val.slice(0, s == null ? val.length : s) + e.data + val.slice(t == null ? val.length : t)).replace(/^0+(?=\d)/, "");
+                    if (parseInt(next, 10) > plan) {
+                        e.preventDefault();
+                        card.classList.add("shake");
+                        setTimeout(function () { card.classList.remove("shake"); }, 400);
+                        if (window.ptsToast) window.ptsToast("error", "The forecast cannot be more than the plan (" + plan.toLocaleString() + ").");
+                    }
+                });
+                inp.addEventListener("input", function () { if (state) state.textContent = "not saved yet"; });
+                inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } });
+
+                inp.addEventListener("blur", function () {
+                    var v = parseFloat(inp.value);
+                    if (v > plan) { inp.value = plan; v = plan; if (window.ptsToast) window.ptsToast("error", "The forecast cannot be more than the plan (" + plan.toLocaleString() + "). It was changed to " + plan.toLocaleString() + "."); }
+                    if (inp.value === last) { if (state) state.textContent = inp.value === "" ? "type here" : "saved"; return; }
+
+                    var fd = new FormData();
+                    fd.append("__RequestVerificationToken", token ? token.value : "");
+                    fd.append("date", date);
+                    fd.append("factoryId", card.getAttribute("data-factory"));
+                    fd.append("lineNo", card.getAttribute("data-line"));
+                    fd.append("styleId", card.getAttribute("data-style"));
+                    fd.append("qty", inp.value);
+                    if (state) state.textContent = "saving...";
+                    fetch("@Url.Action("SaveForecast", "Production")", { method: "POST", body: fd, credentials: "same-origin" })
+                        .then(function (r) { return r.json(); })
+                        .then(function (res) {
+                            if (res.ok) { last = inp.value; if (state) state.textContent = inp.value === "" ? "type here" : "saved"; card.classList.remove("over"); }
+                            else { if (state) state.textContent = "not saved"; if (window.ptsToast) window.ptsToast("error", res.message || "Could not save."); }
+                        })
+                        .catch(function () { if (state) state.textContent = "not saved"; if (window.ptsToast) window.ptsToast("error", "Could not save. Please check your connection."); });
+                });
+            });
+        })();
+    </script>
+}

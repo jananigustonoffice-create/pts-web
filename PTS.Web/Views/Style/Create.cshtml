@@ -1,0 +1,169 @@
+@model PTS.Web.ViewModels.StyleFormViewModel
+@{
+    ViewData["Title"] = "Add Style";
+}
+
+<div class="form-shell wide">
+    <div class="form-head">
+        <div class="fh-icon"><i class="fa-solid fa-tag"></i></div>
+        <div>
+            <h2>Add a new style</h2>
+            <p>Choose the customer, enter the style, then add each colour with its sizes.</p>
+        </div>
+    </div>
+
+    <form asp-action="Create" method="post" id="styleForm" class="js-once" novalidate>
+        <div class="form-body">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+
+            <div class="row g-4">
+                <div class="col-lg-5">
+                    <div class="form-section-title"><span class="step">1</span> Style details</div>
+
+                    <div class="field">
+                        <label asp-for="CustomerId">Customer <span class="req">*</span></label>
+                        <select asp-for="CustomerId" class="form-select" asp-items="@(new SelectList(Model.CustomerOptions, "CustomerId", "CustomerName"))">
+                            <option value="">Choose a customer...</option>
+                        </select>
+                        <span asp-validation-for="CustomerId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="field">
+                        <label asp-for="StyleCode">Style <span class="req">*</span></label>
+                        <input asp-for="StyleCode" class="form-control caps-input" placeholder="e.g. ST1234" autocomplete="off" />
+                        <span class="hint">Saved in CAPITAL letters.</span>
+                        <span asp-validation-for="StyleCode" class="text-danger small"></span>
+                    </div>
+
+                    <div class="form-section-title mt-4"><span class="step">2</span> Add a colour</div>
+
+                    <div class="field">
+                        <label>Colour <span class="req">*</span></label>
+                        <input type="text" id="colorInput" class="form-control caps-input" placeholder="e.g. BLACK" autocomplete="off" />
+                    </div>
+
+                    <div class="field">
+                        <label>Sizes <span class="req">*</span></label>
+                        <div class="input-group">
+                            <input type="text" id="sizeInput" class="form-control caps-input" placeholder="e.g. S, M, L, XL" autocomplete="off" />
+                            <button type="button" class="btn btn-primary" id="addColorBtn"><i class="fa-solid fa-plus"></i> Add</button>
+                        </div>
+                        <span class="hint">Separate sizes with commas. Press <b>Enter</b> to add the colour to the list.</span>
+                    </div>
+                </div>
+
+                <div class="col-lg-7">
+                    <div class="form-section-title"><span class="step">3</span> Colours added</div>
+                    <div class="table-responsive border rounded-3" style="min-height: 260px;">
+                        <table class="table-modern" id="previewTable">
+                            <thead>
+                                <tr><th>Colour</th><th>Sizes</th><th style="width:60px"></th></tr>
+                            </thead>
+                            <tbody id="previewBody"></tbody>
+                        </table>
+                        <div id="emptyState" class="empty-state">
+                            <i class="fa-solid fa-box-open"></i>
+                            <strong>No colours added yet</strong>
+                            Fill in a colour and its sizes, then click <b>Add</b>.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save style</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            <span class="spacer"></span>
+            <span class="note"><span style="color:#e11d48">*</span> required</span>
+        </div>
+
+        <div id="hiddenInputsContainer"></div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const colorInput = document.getElementById("colorInput");
+            const sizeInput = document.getElementById("sizeInput");
+            const addBtn = document.getElementById("addColorBtn");
+            const previewBody = document.getElementById("previewBody");
+            const emptyState = document.getElementById("emptyState");
+            const hiddenContainer = document.getElementById("hiddenInputsContainer");
+
+            let colorData = [];
+
+            function renderTable() {
+                previewBody.innerHTML = "";
+                hiddenContainer.innerHTML = "";
+
+                if (colorData.length === 0) {
+                    emptyState.style.display = "block";
+                } else {
+                    emptyState.style.display = "none";
+                }
+
+                colorData.forEach((item, index) => {
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `
+                        <td><span class="badge-style-code">${item.color}</span></td>
+                        <td>
+                            ${item.sizes.split(',').map(s => `<span class="badge-size-item">${s.trim()}</span>`).join('')}
+                        </td>
+                        <td class="text-end">
+                            <button type="button" class="btn btn-sm btn-outline-danger remove-btn" data-index="${index}">
+                                &times;
+                            </button>
+                        </td>
+                    `;
+                    previewBody.appendChild(tr);
+
+                    const colorHidden = document.createElement("input");
+                    colorHidden.type = "hidden";
+                    colorHidden.name = `Colors[${index}].ColorCode`;
+                    colorHidden.value = item.color;
+                    hiddenContainer.appendChild(colorHidden);
+
+                    const sizeHidden = document.createElement("input");
+                    sizeHidden.type = "hidden";
+                    sizeHidden.name = `Colors[${index}].SizesCsv`;
+                    sizeHidden.value = item.sizes;
+                    hiddenContainer.appendChild(sizeHidden);
+                });
+
+                document.querySelectorAll(".remove-btn").forEach(btn => {
+                    btn.addEventListener("click", function() {
+                        const idx = this.getAttribute("data-index");
+                        colorData.splice(idx, 1);
+                        renderTable();
+                    });
+                });
+            }
+
+            colorInput.addEventListener("keydown", function (e) {
+                if (e.key === "Enter") { e.preventDefault(); sizeInput.focus(); }
+            });
+            sizeInput.addEventListener("keydown", function (e) {
+                if (e.key === "Enter") { e.preventDefault(); addBtn.click(); }
+            });
+
+            addBtn.addEventListener("click", function () {
+                const color = colorInput.value.trim();
+                const sizes = sizeInput.value.trim();
+
+                if (!color || !sizes) {
+                    alert("Please enter both colour and sizes.");
+                    return;
+                }
+
+                colorData.push({ color: color.toUpperCase(), sizes: sizes.toUpperCase() });
+                colorInput.value = "";
+                sizeInput.value = "";
+                colorInput.focus();
+                renderTable();
+            });
+        });
+    </script>
+}

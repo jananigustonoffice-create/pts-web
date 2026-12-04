@@ -1,0 +1,43 @@
+@model CustomerFormViewModel
+@{ var isEditing = Model.CustomerId != 0; }
+
+<div class="form-shell" style="max-width:560px;">
+    <div class="form-head">
+        <div class="fh-icon"><i class="fa-solid fa-users"></i></div>
+        <div>
+            <h2>@(isEditing ? "Edit customer" : "Add a new customer")</h2>
+            <p>Enter the customer's name and choose whether they are internal or external.</p>
+        </div>
+        <button type="button" class="modal-x" data-bs-dismiss="modal" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <form method="post" class="js-once" novalidate>
+        <div class="form-body">
+            <input type="hidden" asp-for="CustomerId" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+
+            <div class="field">
+                <label asp-for="CustomerName">Customer name <span class="req">*</span></label>
+                <div class="field-icon">
+                    <i class="fa-regular fa-user"></i>
+                    <input asp-for="CustomerName" class="form-control caps-input" placeholder="e.g. NIKE" autocomplete="off" autofocus />
+                </div>
+                <span class="hint">Letters and spaces only. Saved in CAPITAL letters.</span>
+                <span asp-validation-for="CustomerName" class="text-danger small"></span>
+            </div>
+
+            <div class="field">
+                <label asp-for="CustomerType">Customer type <span class="req">*</span></label>
+                <select asp-for="CustomerType" class="form-select" asp-items="@(new SelectList(CustomerFormViewModel.Types))">
+                    <option value="">Choose a type...</option>
+                </select>
+                <span asp-validation-for="CustomerType" class="text-danger small"></span>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save customer</button>
+            <a asp-action="Index" class="btn btn-outline-secondary js-cancel">Cancel</a>
+        </div>
+    </form>
+</div>

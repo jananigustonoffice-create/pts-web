@@ -1,0 +1,11 @@
+@model List<ForecastFactoryGroupViewModel>
+@{
+    ViewData["Title"] = "Hourly Tracking - Today's Plan";
+}
+@if (User.IsInRole(Roles.Admin) || User.IsInRole(Roles.Supervisor))
+{
+    <div class="page-toolbar">
+        <a asp-action="Entry" class="btn btn-outline-primary ms-auto">Input Data</a>
+    </div>
+}
+<partial name="_FactoryTabbedGrid" model="Model" />

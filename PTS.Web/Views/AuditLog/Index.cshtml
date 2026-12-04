@@ -1,0 +1,81 @@
+@model List<AuditLog>
+@{
+    ViewData["Title"] = (bool)ViewData["IsAdmin"]! ? "Audit log" : "My activity";
+    var entities = (List<string>)ViewData["Entities"]!;
+    var cur = (int)ViewData["Page"]!;
+    var pages = (int)ViewData["Pages"]!;
+    string Badge(string a) => a == "Added" ? "bg-success" : a == "Deleted" || a == "LoginFailed" ? "bg-danger" : a == "Login" || a == "Logout" ? "bg-info text-dark" : a == "Download" ? "bg-secondary" : "bg-warning text-dark";
+}
+
+<div class="page-toolbar">
+    <form method="get" class="d-flex gap-2 flex-wrap align-items-center">
+        <input type="text" name="q" value="@ViewData["Q"]" class="form-control" style="width:220px" placeholder="Search user, record or change..." />
+        @if ((bool)ViewData["IsAdmin"]!)
+        {
+            <select name="user" class="form-select" style="width:210px">
+                <option value="">All users</option>
+                @foreach (var u in (List<string>)ViewData["Users"]!)
+                {
+                    <option value="@u" selected="@((string?)ViewData["User"] == u)">@u</option>
+                }
+            </select>
+        }
+        <select name="action" class="form-select" style="width:140px">
+            <option value="">All actions</option>
+            @foreach (var a in new[] { "Added", "Edited", "Deleted", "Login", "LoginFailed", "Logout", "Download" })
+            {
+                <option value="@a" selected="@((string?)ViewData["Action"] == a)">@a</option>
+            }
+        </select>
+        <select name="entity" class="form-select" style="width:170px">
+            <option value="">All records</option>
+            @foreach (var e in entities)
+            {
+                <option value="@e" selected="@((string?)ViewData["Entity"] == e)">@e</option>
+            }
+        </select>
+        <input type="date" name="from" value="@ViewData["From"]" class="form-control" style="width:150px" title="From date" />
+        <input type="date" name="to" value="@ViewData["To"]" class="form-control" style="width:150px" title="To date" />
+        <button type="submit" class="btn btn-primary">Filter</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Clear</a>
+    </form>
+</div>
+
+<p class="list-hint"><i class="fa-solid fa-circle-info"></i> <span>@ViewData["Total"] activities. Every login, logout, add, edit, delete and download is recorded with who did it and when.</span></p>
+
+<div class="card-panel p-0">
+    <table class="table-modern">
+        <thead><tr><th style="width:160px">When</th><th>User</th><th>Action</th><th>Record</th><th>Details</th></tr></thead>
+        <tbody>
+            @foreach (var a in Model)
+            {
+                <tr>
+                    <td>@a.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                    <td>@a.UserName</td>
+                    <td><span class="badge @Badge(a.Action)">@a.Action</span></td>
+                    <td><b>@a.EntityName</b><br /><small class="text-muted">@a.Description @(string.IsNullOrEmpty(a.EntityId) ? "" : "#" + a.EntityId)</small></td>
+                    <td style="white-space:normal;max-width:520px;word-break:break-word"><small>@a.Changes</small></td>
+                </tr>
+            }
+            @if (!Model.Any())
+            {
+                <tr><td colspan="5" class="text-muted text-center py-4">No activity recorded yet.</td></tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@if (pages > 1)
+{
+    <nav class="mt-3 d-flex gap-2 align-items-center">
+        @if (cur > 1)
+        {
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-all-route-data="@(new Dictionary<string,string?> { ["q"] = (string?)ViewData["Q"], ["user"] = (string?)ViewData["User"], ["action"] = (string?)ViewData["Action"], ["entity"] = (string?)ViewData["Entity"], ["from"] = (string?)ViewData["From"], ["to"] = (string?)ViewData["To"], ["page"] = (cur - 1).ToString() })">Previous</a>
+        }
+        <span class="small text-muted">Page @cur of @pages</span>
+        @if (cur < pages)
+        {
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-all-route-data="@(new Dictionary<string,string?> { ["q"] = (string?)ViewData["Q"], ["user"] = (string?)ViewData["User"], ["action"] = (string?)ViewData["Action"], ["entity"] = (string?)ViewData["Entity"], ["from"] = (string?)ViewData["From"], ["to"] = (string?)ViewData["To"], ["page"] = (cur + 1).ToString() })">Next</a>
+        }
+    </nav>
+}

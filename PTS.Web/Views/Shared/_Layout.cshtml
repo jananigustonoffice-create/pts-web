@@ -1,0 +1,81 @@
+@using Microsoft.AspNetCore.Identity
+@using PTS.Web.Models
+@inject SignInManager<ApplicationUser> SignInManagerInstance
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - PTS</title>
+
+    <!-- Apply the saved colour theme before the page paints (no flash) -->
+    <script>
+        (function () {
+            var t = "ocean";
+            try { t = localStorage.getItem("pts.theme") || "ocean"; } catch (e) { }
+            document.documentElement.setAttribute("data-theme", t);
+        })();
+    </script>
+
+    <!-- ✅ Bootstrap CSS -->
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+
+    <!-- ✅ Font Awesome 6 (FREE) - ICONS WILL WORK NOW -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+    <!-- ✅ Site CSS -->
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/theme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/screens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/themes.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/polish.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/responsive.css" asp-append-version="true" />
+    <!-- ✅ Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body class="@(SignInManagerInstance.IsSignedIn(User) ? "app-shell" : "auth-shell")">
+    @if (SignInManagerInstance.IsSignedIn(User))
+    {
+        <partial name="_Sidebar" />
+        <div class="main-area">
+            <header class="topbar">
+                <button id="sidebarToggle" class="sidebar-toggle-btn" type="button" aria-label="Toggle navigation">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <h1 class="topbar-title">@ViewData["Title"]</h1>
+                <partial name="_ThemePicker" />
+                <div class="topbar-user">
+                    <span class="topbar-avatar">@((User.Identity?.Name ?? "?").Substring(0, 1).ToUpperInvariant())</span>
+                    <span>@(User.Identity?.Name)</span>
+                    <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">
+                            <i class="fas fa-sign-out-alt"></i> Log out
+                        </button>
+                    </form>
+                </div>
+            </header>
+            <main class="content-area">
+                @RenderBody()
+            </main>
+        </div>
+    }
+    else
+    {
+        <div class="auth-theme"><partial name="_ThemePicker" /></div>
+        <main class="auth-main">
+            @RenderBody()
+        </main>
+    }
+
+    <!-- ✅ Scripts -->
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/ui.js" asp-append-version="true"></script>
+    <script src="~/js/formmodal.js" asp-append-version="true"></script>
+    <script src="~/js/listpager.js" asp-append-version="true"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

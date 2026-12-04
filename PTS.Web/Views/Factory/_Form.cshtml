@@ -1,0 +1,310 @@
+@model PTS.Web.ViewModels.FactoryFormViewModel
+@{ var isEditing = Model.FactoryId != 0; }
+
+<div class="form-shell">
+    <div class="form-head">
+        <div class="fh-icon"><i class="fa-regular fa-building"></i></div>
+        <div>
+            <h2>@(isEditing ? "Edit factory" : "Add a new factory")</h2>
+            <p>Fill in the factory details, then add its production lines.</p>
+        </div>
+        <button type="button" class="modal-x" data-bs-dismiss="modal" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <form method="post" id="factoryForm" class="js-once" novalidate>
+        <div class="form-body">
+            <input type="hidden" asp-for="FactoryId" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+
+            <div class="form-section">
+                <div class="form-section-title"><span class="step">1</span> Factory details</div>
+
+                <div class="field">
+                    <label>Where is this factory? <span class="req">*</span></label>
+                    <div class="region-pick" role="radiogroup" aria-label="Factory location">
+                        <label class="region-opt">
+                            <input type="radio" asp-for="Region" value="Sri Lanka" />
+                            <span class="ro-body"><i class="fa-solid fa-location-dot"></i><b>Sri Lanka</b><small>Local factory</small></span>
+                        </label>
+                        <label class="region-opt">
+                            <input type="radio" asp-for="Region" value="International" />
+                            <span class="ro-body"><i class="fa-solid fa-earth-asia"></i><b>International</b><small>Overseas factory</small></span>
+                        </label>
+                    </div>
+                    <span asp-validation-for="Region" class="text-danger small"></span>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-5 field">
+                        <label asp-for="FactoryCode">Factory code <span class="req">*</span></label>
+                        <input asp-for="FactoryCode" id="factoryCode" class="form-control caps-input" maxlength="10" placeholder="e.g. ABC" autocomplete="off" />
+                        <span class="hint">Short code, letters only (max 10).</span>
+                        <span asp-validation-for="FactoryCode" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-7 field">
+                        <label asp-for="FactoryName">Factory name <span class="req">*</span></label>
+                        <input asp-for="FactoryName" id="factoryName" class="form-control caps-input" placeholder="e.g. HEAD OFFICE" autocomplete="off" />
+                        <span class="hint">Letters and spaces only. Saved in CAPITAL letters.</span>
+                        <span asp-validation-for="FactoryName" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="form-section-title"><span class="step">2</span> Working time</div>
+                <div class="row">
+                    <div class="col-md-6 field">
+                        <label asp-for="WorkingHours">Working period/hours (per day) <span class="req">*</span></label>
+                        <input asp-for="WorkingHours" id="workingHours" type="number" step="0.01" min="0" class="form-control" placeholder="e.g. 9" />
+                        <span asp-validation-for="WorkingHours" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6 field">
+                        <label asp-for="CycleTime">Cycle time <span class="req">*</span></label>
+                        <input asp-for="CycleTime" id="cycleTime" type="number" step="0.01" min="0" class="form-control" />
+                        <span class="hint">Fills in automatically from working hours.</span>
+                        <span asp-validation-for="CycleTime" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="form-section-title"><span class="step">3</span> Production lines</div>
+
+                <input type="hidden" asp-for="NoOfLines" id="noOfLines" />
+
+                <div class="line-builder">
+                    <div class="lb-label">1. Choose a line type</div>
+                    <div class="lb-types" id="lbTypes" role="radiogroup" aria-label="Line type">
+                        <button type="button" class="lb-type t-default active" data-prefix="DEFAULT-" role="radio" aria-checked="true"><i></i>Default</button>
+                        <button type="button" class="lb-type t-assemble" data-prefix="ASSEMBLE-" role="radio" aria-checked="false"><i></i>Assemble</button>
+                        <button type="button" class="lb-type t-component" data-prefix="COMPONENT-" role="radio" aria-checked="false"><i></i>Component</button>
+                        <button type="button" class="lb-type t-pouch" data-prefix="POUCH-" role="radio" aria-checked="false"><i></i>Pouch</button>
+                    </div>
+
+                    <div class="lb-label">2. Enter the line number</div>
+                    <div class="lb-add">
+                        <div class="lb-preview"><span id="lbPrefix">DEFAULT-</span></div>
+                        <input type="text" id="lbFrom" class="form-control caps-input" placeholder="Number, e.g. 1" autocomplete="off" aria-label="Line number" />
+                        <span class="lb-to-label">to</span>
+                        <input type="number" id="lbTo" class="form-control" placeholder="Optional" min="1" aria-label="Last line number (optional)" />
+                        <button type="button" class="btn btn-primary" id="lbAdd"><i class="fa-solid fa-plus"></i> Add</button>
+                    </div>
+                    <div class="lb-help">
+                        <b>Tip:</b> type <b>1</b> to <b>8</b> to add <b>DEFAULT-1</b> to <b>DEFAULT-8</b> in one go. Leave the second box empty to add just one line.
+                    </div>
+                    <div class="lb-msg" id="lbMsg" role="alert"></div>
+                </div>
+
+                <div class="lb-list-head">
+                    <div><b id="lbCount">0</b> <span id="lbCountLabel">lines</span> added</div>
+                    <button type="button" class="lb-clear" id="lbClear" style="display:none"><i class="fa-regular fa-trash-can"></i> Remove all</button>
+                </div>
+                <span asp-validation-for="LineNumbers" class="text-danger small d-block mb-2"></span>
+                <span asp-validation-for="NoOfLines" class="text-danger small d-block mb-2"></span>
+
+                <div class="lb-list" id="lbList">
+                    <div class="lb-empty" id="lbEmpty"><i class="fa-solid fa-diagram-project"></i>No lines yet. Choose a type above and click <b>Add</b>.</div>
+                </div>
+                <div id="lbInputs"></div>
+            </div>
+
+            <div class="form-section">
+                <div class="form-section-title"><span class="step">4</span> Special note <span class="opt-tag">optional</span></div>
+                <div class="field mb-0">
+                    <textarea asp-for="Note" id="factoryNote" class="form-control" rows="2" maxlength="250" placeholder="Anything people should know about this factory, e.g. Closed on Sundays, New line starting in March..."></textarea>
+                    <span class="hint">Shown highlighted on the factory card. <span id="noteCount">0</span>/250</span>
+                    <span asp-validation-for="Note" class="text-danger small"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save factory</button>
+            <a asp-action="Index" class="btn btn-outline-secondary js-cancel">Cancel</a>
+            <span class="spacer"></span>
+            <span class="note"><span class="req" style="color:#e11d48">*</span> required</span>
+        </div>
+    </form>
+</div>
+
+<script>
+    (function () {
+        var existing = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.LineNumbers)) || [];
+        var CATS = ["DEFAULT", "ASSEMBLE", "COMPONENT", "POUCH"];
+
+        var form = document.getElementById("factoryForm");
+        var list = document.getElementById("lbList");
+        var emptyBox = document.getElementById("lbEmpty");
+        var inputsBox = document.getElementById("lbInputs");
+        var countEl = document.getElementById("lbCount");
+        var countLabel = document.getElementById("lbCountLabel");
+        var clearBtn = document.getElementById("lbClear");
+        var msg = document.getElementById("lbMsg");
+        var prefixEl = document.getElementById("lbPrefix");
+        var fromEl = document.getElementById("lbFrom");
+        var toEl = document.getElementById("lbTo");
+        var noOfLines = document.getElementById("noOfLines");
+        var prefix = "DEFAULT-";
+        var lines = [];
+
+        function catOf(name) {
+            for (var i = 0; i < CATS.length; i++) if (name.indexOf(CATS[i]) === 0) return CATS[i];
+            return "OTHER";
+        }
+        function numOf(name) {
+            var m = name.match(/\d+/);
+            return m ? parseInt(m[0], 10) : 1e9;
+        }
+        function sortLines() {
+            lines.sort(function (a, b) {
+                var ca = catOf(a), cb = catOf(b);
+                var oa = ca === "OTHER" ? -1 : CATS.indexOf(ca), ob = cb === "OTHER" ? -1 : CATS.indexOf(cb);
+                if (oa !== ob) return oa - ob;
+                var na = numOf(a), nb = numOf(b);
+                if (na !== nb) return na - nb;
+                return a < b ? -1 : a > b ? 1 : 0;
+            });
+        }
+        function showMsg(text, ok) {
+            msg.textContent = text || "";
+            msg.className = "lb-msg" + (text ? (ok ? " ok" : " err") : "");
+        }
+
+        function render() {
+            sortLines();
+            list.querySelectorAll(".lb-chip").forEach(function (c) { c.remove(); });
+            inputsBox.innerHTML = "";
+
+            lines.forEach(function (name) {
+                var chip = document.createElement("span");
+                chip.className = "lb-chip c-" + catOf(name).toLowerCase();
+                var label = document.createElement("span");
+                label.textContent = name;
+                var x = document.createElement("button");
+                x.type = "button";
+                x.title = "Remove " + name;
+                x.setAttribute("aria-label", "Remove " + name);
+                x.innerHTML = "&times;";
+                x.addEventListener("click", function () {
+                    lines = lines.filter(function (l) { return l !== name; });
+                    showMsg("");
+                    render();
+                });
+                chip.appendChild(label);
+                chip.appendChild(x);
+                list.appendChild(chip);
+
+                var h = document.createElement("input");
+                h.type = "hidden";
+                h.name = "LineNumbers";
+                h.value = name;
+                inputsBox.appendChild(h);
+            });
+
+            emptyBox.style.display = lines.length ? "none" : "block";
+            clearBtn.style.display = lines.length ? "inline-flex" : "none";
+            countEl.textContent = lines.length;
+            countLabel.textContent = lines.length === 1 ? "line" : "lines";
+            noOfLines.value = lines.length;
+        }
+
+        function addLines() {
+            var from = fromEl.value.trim().toUpperCase();
+            var to = toEl.value.trim();
+            var names = [];
+
+            if (to !== "") {
+                if (!/^\d+$/.test(from)) { showMsg("To add a range, the first box must be a number (for example 1).", false); return; }
+                var a = parseInt(from, 10), b = parseInt(to, 10);
+                if (b < a) { showMsg("The second number must be bigger than the first.", false); return; }
+                if (b - a >= 200) { showMsg("Please add up to 200 lines at a time.", false); return; }
+                for (var n = a; n <= b; n++) names.push(prefix + n);
+            } else {
+                names.push(prefix + from);
+            }
+
+            var added = 0, dup = 0;
+            names.forEach(function (name) {
+                if (lines.indexOf(name) >= 0) { dup++; return; }
+                lines.push(name);
+                added++;
+            });
+            render();
+
+            if (added && !dup) showMsg("Added " + added + (added === 1 ? " line." : " lines."), true);
+            else if (added && dup) showMsg("Added " + added + ". " + dup + " already existed and were skipped.", true);
+            else showMsg(dup === 1 ? names[0] + " is already added." : "These lines are already added.", false);
+
+            fromEl.value = "";
+            toEl.value = "";
+            fromEl.focus();
+        }
+
+        document.getElementById("lbTypes").addEventListener("click", function (e) {
+            var btn = e.target.closest(".lb-type");
+            if (!btn) return;
+            document.querySelectorAll(".lb-type").forEach(function (b) {
+                b.classList.remove("active");
+                b.setAttribute("aria-checked", "false");
+            });
+            btn.classList.add("active");
+            btn.setAttribute("aria-checked", "true");
+            prefix = btn.getAttribute("data-prefix");
+            prefixEl.textContent = prefix;
+            prefixEl.parentNode.className = "lb-preview " + btn.className.match(/t-\w+/)[0];
+            fromEl.focus();
+        });
+        prefixEl.parentNode.className = "lb-preview t-default";
+
+        document.getElementById("lbAdd").addEventListener("click", addLines);
+        [fromEl, toEl].forEach(function (el) {
+            el.addEventListener("keydown", function (e) {
+                if (e.key === "Enter") { e.preventDefault(); addLines(); }
+            });
+        });
+        clearBtn.addEventListener("click", function () {
+            if (!lines.length) return;
+            if (confirm("Remove all lines?")) { lines = []; showMsg(""); render(); }
+        });
+
+        // Don't let the form save with no lines
+        form.addEventListener("submit", function (e) {
+            if (lines.length === 0) {
+                e.preventDefault();
+                showMsg("Please add at least one line before saving.", false);
+                list.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+        });
+
+        // Cycle time follows working hours as it is typed
+        var wh = document.getElementById("workingHours");
+        var ct = document.getElementById("cycleTime");
+        wh.addEventListener("input", function () {
+            var v = parseFloat(wh.value);
+            if (!isNaN(v) && v > 0) ct.value = v.toFixed(2);
+            else if (wh.value === "") ct.value = "";
+        });
+
+        // Factory code: letters only. Factory name: letters and spaces only.
+        document.getElementById("factoryCode").addEventListener("input", function () {
+            this.value = this.value.replace(/[^a-zA-Z]/g, "").toUpperCase();
+        });
+        document.getElementById("factoryName").addEventListener("input", function () {
+            this.value = this.value.replace(/[^a-zA-Z\s]/g, "").toUpperCase();
+        });
+
+        // Note character counter
+        var noteBox = document.getElementById("factoryNote");
+        var noteCount = document.getElementById("noteCount");
+        function countNote() { noteCount.textContent = noteBox.value.length; }
+        noteBox.addEventListener("input", countNote);
+        countNote();
+
+        // Load existing lines (Edit page, or after a validation error)
+        existing.forEach(function (l) {
+            l = (l || "").toString().trim().toUpperCase();
+            if (l && lines.indexOf(l) < 0) lines.push(l);
+        });
+        render();
+    })();
+</script>

@@ -1,0 +1,65 @@
+@model List<KpiFactoryGroupViewModel>
+@{
+    ViewData["Title"] = "KPI Dashboard";
+}
+<div class="page-toolbar">
+    <span class="text-muted">Today, @DateTime.Today.ToString("yyyy-MM-dd")</span>
+    <a asp-action="KpiDashboardExport" class="btn btn-primary ms-auto">Download Excel</a>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="card-panel text-muted text-center py-4">No hourly production recorded yet today.</div>
+}
+else
+{
+    <div class="d-flex gap-2 mb-3 flex-wrap" id="factoryTabs">
+        @for (var i = 0; i < Model.Count; i++)
+        {
+            <button type="button" class="btn btn-sm @(i == 0 ? "btn-primary" : "btn-outline-secondary") tab-btn" data-tab="tab-@i">@Model[i].FactoryName</button>
+        }
+    </div>
+    @for (var i = 0; i < Model.Count; i++)
+    {
+        <div class="card-panel p-0 tab-panel" id="tab-@i" style="display:@(i == 0 ? "block" : "none")">
+            <div style="overflow-x:auto;">
+            <table class="table-modern">
+                <thead>
+                    <tr><th>Line</th><th>Style</th><th>SMV</th><th>MO</th><th>Helper</th><th>Forecast</th><th>Line Out</th><th>QC Out</th><th>AV.Hr</th><th>FOC.Hr</th><th>EFF%</th><th>PTP%</th><th>+/-</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model[i].Rows)
+                    {
+                        <tr class="@(r.IsTotalRow ? "table-warning" : r.IsSpecialLine ? "table-info" : "")">
+                            <td>@r.LineNo</td>
+                            <td>@r.StyleCode</td>
+                            <td>@r.SMV</td>
+                            <td>@r.MOQty</td>
+                            <td>@r.HelperQty</td>
+                            <td>@r.Forecast</td>
+                            <td>@r.LineOut</td>
+                            <td>@r.QCOut</td>
+                            <td>@r.AvailableCapacity</td>
+                            <td>@r.RequiredCapacity</td>
+                            <td>@r.EfficiencyPercent%</td>
+                            <td>@r.PtpPercent%</td>
+                            <td>@r.Variance</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            </div>
+        </div>
+    }
+}
+
+<script>
+    document.querySelectorAll("#factoryTabs .tab-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            document.querySelectorAll(".tab-panel").forEach(function (p) { p.style.display = "none"; });
+            document.querySelectorAll("#factoryTabs .tab-btn").forEach(function (b) { b.className = "btn btn-sm btn-outline-secondary tab-btn"; });
+            document.getElementById(btn.dataset.tab).style.display = "block";
+            btn.className = "btn btn-sm btn-primary tab-btn";
+        });
+    });
+</script>

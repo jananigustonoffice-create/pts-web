@@ -1,0 +1,175 @@
+/* Theme palettes. The active one is chosen with <html data-theme="..."> (see the palette button in the top bar). */
+html[data-theme="ocean"] {
+    --brand-25: #f5f9ff;
+    --brand-50: #eff5ff;
+    --brand-100: #dbe8ff;
+    --brand-150: #c7dbfd;
+    --brand-200: #a9c8fb;
+    --brand-300: #3b82f6;
+    --brand-400: #3b82f6;
+    --brand-500: #2563eb;
+    --brand-600: #1d4ed8;
+    --brand-700: #1e40af;
+    --brand-rgb: 29,78,216;
+    --brand-light: #7db4ff;
+    --brand-lighter: #a7ccff;
+    --accent: #f59e0b;
+    --accent-500: #f59e0b;
+    --accent-soft: #fbbf5a;
+    --accent-deep: #d97706;
+    --accent-rgb: 245,158,11;
+    --ink-a: #060f1f;
+    --ink-b: #0a1a33;
+    --ink-c: #0e2442;
+    --hero-1: #08183a;
+    --hero-2: #123a7a;
+    --hero-rgb: 8,24,58;
+    --glow-rgb: 96,165,250;
+    --surface-alt: #f3f6fb;
+}
+html[data-theme="emerald"] {
+    --brand-25: #f6fbfa;
+    --brand-50: #effaf7;
+    --brand-100: #d4f1ea;
+    --brand-150: #c9eae3;
+    --brand-200: #b3e0d6;
+    --brand-300: #17a897;
+    --brand-400: #34b5a0;
+    --brand-500: #0f9484;
+    --brand-600: #0f766e;
+    --brand-700: #115e59;
+    --brand-rgb: 15,118,110;
+    --brand-light: #6fe0cf;
+    --brand-lighter: #8eead9;
+    --accent: #f5b942;
+    --accent-500: #f5b942;
+    --accent-soft: #f7cf7a;
+    --accent-deep: #c27d0e;
+    --accent-rgb: 245,185,66;
+    --ink-a: #06181d;
+    --ink-b: #0a2229;
+    --ink-c: #0d2a32;
+    --hero-1: #06242a;
+    --hero-2: #0b4a50;
+    --hero-rgb: 6,36,42;
+    --glow-rgb: 94,234,212;
+    --surface-alt: #f3f7f7;
+}
+html[data-theme="violet"] {
+    --brand-25: #f9f8ff;
+    --brand-50: #f3f1ff;
+    --brand-100: #e5e1ff;
+    --brand-150: #d6d0fc;
+    --brand-200: #c1b9fa;
+    --brand-300: #7a6cf5;
+    --brand-400: #8577f7;
+    --brand-500: #6a5cea;
+    --brand-600: #5b4bd6;
+    --brand-700: #4637b3;
+    --brand-rgb: 91,75,214;
+    --brand-light: #b3a9ff;
+    --brand-lighter: #cfc8ff;
+    --accent: #fb7185;
+    --accent-500: #fb7185;
+    --accent-soft: #fda4af;
+    --accent-deep: #e11d48;
+    --accent-rgb: 251,113,133;
+    --ink-a: #0e0b24;
+    --ink-b: #15103a;
+    --ink-c: #1b1650;
+    --hero-1: #1a1255;
+    --hero-2: #2d22a3;
+    --hero-rgb: 26,18,85;
+    --glow-rgb: 167,139,250;
+    --surface-alt: #f6f5fb;
+}
+html[data-theme="sunset"] {
+    --brand-25: #fffaf5;
+    --brand-50: #fff4eb;
+    --brand-100: #ffe4cf;
+    --brand-150: #fdd5b4;
+    --brand-200: #fbbf8e;
+    --brand-300: #fb8a3c;
+    --brand-400: #f97316;
+    --brand-500: #ea6a10;
+    --brand-600: #c2410c;
+    --brand-700: #9a3412;
+    --brand-rgb: 194,65,12;
+    --brand-light: #fdba74;
+    --brand-lighter: #fed7aa;
+    --accent: #fbbf24;
+    --accent-500: #fbbf24;
+    --accent-soft: #fcd34d;
+    --accent-deep: #d97706;
+    --accent-rgb: 251,191,36;
+    --ink-a: #14100e;
+    --ink-b: #1e1713;
+    --ink-c: #29201a;
+    --hero-1: #1f1511;
+    --hero-2: #5a2a12;
+    --hero-rgb: 31,21,17;
+    --glow-rgb: 251,146,60;
+    --surface-alt: #f8f5f2;
+}
+html[data-theme="graphite"] {
+    --brand-25: #f8f9fa;
+    --brand-50: #f3f4f6;
+    --brand-100: #e5e7eb;
+    --brand-150: #d6dae0;
+    --brand-200: #c3c8d0;
+    --brand-300: #4b5563;
+    --brand-400: #4b5563;
+    --brand-500: #374151;
+    --brand-600: #1f2937;
+    --brand-700: #111827;
+    --brand-rgb: 31,41,55;
+    --brand-light: #9ca3af;
+    --brand-lighter: #d1d5db;
+    --accent: #d4a73c;
+    --accent-500: #d4a73c;
+    --accent-soft: #e6c46a;
+    --accent-deep: #a67c1b;
+    --accent-rgb: 212,167,60;
+    --ink-a: #08090b;
+    --ink-b: #101216;
+    --ink-c: #171a20;
+    --hero-1: #0b0d11;
+    --hero-2: #232a36;
+    --hero-rgb: 11,13,17;
+    --glow-rgb: 212,167,60;
+    --surface-alt: #f4f5f7;
+}
+html[data-theme="wine"] {
+    --brand-25: #fff8fa;
+    --brand-50: #fff1f4;
+    --brand-100: #ffe0e8;
+    --brand-150: #fccbd8;
+    --brand-200: #f8aebf;
+    --brand-300: #d6336c;
+    --brand-400: #e04877;
+    --brand-500: #b3194f;
+    --brand-600: #9f1239;
+    --brand-700: #7f102f;
+    --brand-rgb: 159,18,57;
+    --brand-light: #fb9bb2;
+    --brand-lighter: #fdc1d0;
+    --accent: #e8b4a0;
+    --accent-500: #e8b4a0;
+    --accent-soft: #f1cdbd;
+    --accent-deep: #c27f5f;
+    --accent-rgb: 232,180,160;
+    --ink-a: #1a0910;
+    --ink-b: #260d18;
+    --ink-c: #321221;
+    --hero-1: #2a0b17;
+    --hero-2: #6b1230;
+    --hero-rgb: 42,11,23;
+    --glow-rgb: 244,114,143;
+    --surface-alt: #f8f4f5;
+}
+.theme-opt[data-theme="ocean"] .sw { background: linear-gradient(135deg, #0a1a33 0%, #2563eb 55%, #f59e0b 100%); }
+.theme-opt[data-theme="emerald"] .sw { background: linear-gradient(135deg, #0a2229 0%, #0f9484 55%, #f5b942 100%); }
+.theme-opt[data-theme="violet"] .sw { background: linear-gradient(135deg, #15103a 0%, #6a5cea 55%, #fb7185 100%); }
+.theme-opt[data-theme="sunset"] .sw { background: linear-gradient(135deg, #1e1713 0%, #ea6a10 55%, #fbbf24 100%); }
+.theme-opt[data-theme="graphite"] .sw { background: linear-gradient(135deg, #101216 0%, #374151 55%, #d4a73c 100%); }
+.theme-opt[data-theme="wine"] .sw { background: linear-gradient(135deg, #260d18 0%, #b3194f 55%, #e8b4a0 100%); }

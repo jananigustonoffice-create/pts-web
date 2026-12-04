@@ -1,0 +1,163 @@
+@model PTS.Web.ViewModels.StyleListViewModel
+@inject PTS.Web.Services.ColourSwatchService Swatches
+@{
+    ViewData["Title"] = "Styles";
+
+    var canEdit = (await Access.CanAsync(User, "Style", ScreenRight.Edit));
+    var hasQuery = !string.IsNullOrWhiteSpace(Model.Query);
+    var hasBuyer = !string.IsNullOrWhiteSpace(Model.Buyer);
+
+    // page numbers shown in the pager: first, last and two either side of the current page
+    var pages = Enumerable.Range(1, Model.TotalPages)
+        .Where(n => n == 1 || n == Model.TotalPages || Math.Abs(n - Model.Page) <= 2)
+        .ToList();
+}
+
+<div class="page-toolbar">
+    <form method="get" class="d-flex gap-2">
+        <input type="hidden" name="pageSize" value="@Model.PageSize" />
+        @if (hasBuyer)
+        {
+            <input type="hidden" name="buyer" value="@Model.Buyer" />
+        }
+        <div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input type="text" name="q" value="@Model.Query" class="form-control" placeholder="Search style, colour or buyer..." /></div>
+        <button type="submit" class="btn btn-primary">Search</button>
+        @if (hasQuery)
+        {
+            <a asp-action="Index" asp-route-buyer="@Model.Buyer" class="btn btn-outline-secondary">Clear</a>
+        }
+    </form>
+    @if (canEdit)
+    {
+        <a asp-action="Create" class="btn btn-primary" data-form-modal data-modal-size="xl"><i class="fa-solid fa-plus"></i> Add style</a>
+    }
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success">@success</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger">@error</div>
+}
+@if (!Model.InventoryAvailable)
+{
+    <div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation"></i> The INVENTRY styles could not be loaded right now, so only styles created in PTS are shown. Please try again in a minute.</div>
+}
+
+<div class="summary-row">
+    <div class="summary-tile"><div class="st-icon"><i class="fa-solid fa-tag"></i></div><div><div class="st-value">@Model.TotalCount</div><div class="st-label">@(hasQuery ? "Styles found" : "Styles")</div></div></div>
+    <div class="summary-tile green"><div class="st-icon"><i class="fa-solid fa-users"></i></div><div><div class="st-value">@Model.Tabs.Count</div><div class="st-label">Buyers</div></div></div>
+    <div class="summary-tile amber"><div class="st-icon"><i class="fa-solid fa-palette"></i></div><div><div class="st-value">@Model.TotalColours</div><div class="st-label">Colours</div></div></div>
+    @if (Model.InventoryConfigured)
+    {
+        <div class="summary-tile teal"><div class="st-icon"><i class="fa-solid fa-warehouse"></i></div><div><div class="st-value">@Model.InventoryCount</div><div class="st-label">From INVENTRY</div></div></div>
+    }
+</div>
+
+<!-- One tab per buyer -->
+<div class="region-tabs buyer-tabs" role="tablist" aria-label="Show styles by buyer">
+    <a asp-action="Index" asp-route-q="@Model.Query" class="rt @(hasBuyer ? "" : "active")" role="tab"><i class="fa-solid fa-layer-group"></i> All buyers <span>@Model.AllCount</span></a>
+    @foreach (var t in Model.Tabs)
+    {
+        var isActive = hasBuyer && string.Equals(Model.Buyer, t.BuyerName, StringComparison.OrdinalIgnoreCase);
+        <a asp-action="Index" asp-route-q="@Model.Query" asp-route-buyer="@t.BuyerName" class="rt @(isActive ? "active" : "")" role="tab"><i class="fa-solid fa-user"></i> @t.BuyerName <span>@t.StyleCount</span></a>
+    }
+</div>
+
+@if (!Model.Items.Any())
+{
+    <div class="data-card">
+        <div class="empty-state"><i class="fa-regular fa-folder-open"></i><strong>No styles found</strong>Try a different search or buyer tab, or add a new style.</div>
+    </div>
+}
+else
+{
+    <div class="data-card" id="itemGrid">
+        <table class="data-table style-table">
+            <thead>
+                <tr>
+                    <th style="width:26%">Style</th>
+                    <th>Colours and sizes</th>
+                    <th style="width:200px"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model.Items)
+                {
+                    <tr>
+                        <td>
+                            <div class="stl-code">@s.StyleCode</div>
+                            <div class="stl-cust"><i class="fa-solid fa-user"></i> @s.BuyerName</div>
+                            @if (s.FromInventory)
+                            {
+                                <span class="src-badge" title="This style comes from the INVENTRY system and can only be changed there."><i class="fa-solid fa-warehouse"></i> INVENTRY</span>
+                            }
+                        </td>
+                        <td>
+                            @if (!s.Colours.Any())
+                            {
+                                <span class="text-muted small">No colours added yet.</span>
+                            }
+                            @foreach (var c in s.Colours)
+                            {
+                                <div class="colour-line">
+                                    @{ var swatch = Swatches.Background(c.Code); }
+                                    <span class="cl-name"><i class="swatch@(swatch is null ? " swatch-none" : "")" style="@(swatch is null ? null : "background:" + swatch)" title="@(swatch is null ? "Colour not defined" : c.Code)"></i>@c.Code</span>
+                                    <div class="size-chips">
+                                        @foreach (var sz in c.Sizes)
+                                        {
+                                            <span class="pill pill-style">@sz</span>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </td>
+                        <td>
+                            @if (canEdit && !s.FromInventory)
+                            {
+                                <div class="row-actions">
+                                    <a asp-action="Edit" asp-route-id="@s.StyleId" class="fc-btn" data-form-modal data-modal-size="xl"><i class="fa-solid fa-pen"></i> Edit</a>
+                                    @if (await Access.CanAsync(User, "Style", ScreenRight.Delete))
+                                    {
+                                        <form asp-action="Delete" asp-route-id="@s.StyleId" method="post" onsubmit="return confirm('Delete this style? This cannot be undone.');">
+                                            <button type="submit" class="fc-btn danger"><i class="fa-solid fa-trash-can"></i> Delete</button>
+                                        </form>
+                                    }
+                                </div>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="lpager">
+            <div class="lp-info">Showing <b>@Model.FirstItem</b>-<b>@Model.LastItem</b> of <b>@Model.TotalCount</b> styles@(hasBuyer ? " for " + Model.Buyer : "")</div>
+            <nav class="lp-pages" aria-label="Pages">
+                <a class="pg @(Model.Page <= 1 ? "disabled" : "")" asp-action="Index" asp-route-q="@Model.Query" asp-route-buyer="@Model.Buyer" asp-route-pageSize="@Model.PageSize" asp-route-page="@(Model.Page - 1)" aria-label="Previous page"><i class="fa-solid fa-chevron-left"></i></a>
+                @{ var last = 0; }
+                @foreach (var n in pages)
+                {
+                    if (last != 0 && n - last > 1) { <span class="pg gap">...</span> }
+                    <a class="pg @(n == Model.Page ? "active" : "")" asp-action="Index" asp-route-q="@Model.Query" asp-route-buyer="@Model.Buyer" asp-route-pageSize="@Model.PageSize" asp-route-page="@n">@n</a>
+                    last = n;
+                }
+                <a class="pg @(Model.Page >= Model.TotalPages ? "disabled" : "")" asp-action="Index" asp-route-q="@Model.Query" asp-route-buyer="@Model.Buyer" asp-route-pageSize="@Model.PageSize" asp-route-page="@(Model.Page + 1)" aria-label="Next page"><i class="fa-solid fa-chevron-right"></i></a>
+            </nav>
+            <form method="get" class="lp-size">
+                <input type="hidden" name="q" value="@Model.Query" />
+                <input type="hidden" name="buyer" value="@Model.Buyer" />
+                <label>Rows
+                    <select name="pageSize" onchange="this.form.submit()">
+                        @foreach (var s in new[] { 10, 25, 50, 100 })
+                        {
+                            <option value="@s" selected="@(s == Model.PageSize)">@s</option>
+                        }
+                    </select>
+                </label>
+            </form>
+        </div>
+    </div>
+}

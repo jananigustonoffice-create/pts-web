@@ -1,0 +1,72 @@
+@{
+    ViewData["Title"] = "Line Balancing";
+    var factories = (List<PTS.Web.Services.CadreFactory>)ViewData["Factories"]!;
+    var factoryId = ViewData["FactoryId"] as int?;
+}
+<link rel="stylesheet" href="~/css/linebalance.css" asp-append-version="true" />
+
+@if (ViewData["Configured"] is false)
+{
+    <div class="lb-note"><div class="warn">The cadre database is not set up on this server. Add the connection <b>ConnectionStrings:CadreConnection</b> and reload.</div></div>
+}
+else if (ViewData["Error"] is string err)
+{
+    <div class="lb-note"><div class="warn">Could not read the cadre database: @err</div></div>
+}
+
+<div class="lb-bar">
+    <label>Factory
+        <select id="lbFactory" class="form-select">
+            @foreach (var f in factories)
+            {
+                <option value="@f.Id" selected="@(f.Id == factoryId)">@f.Name</option>
+            }
+        </select>
+    </label>
+    <label>Date <input type="date" id="lbDate" class="form-control" value="@DateTime.Today.ToString("yyyy-MM-dd")" /></label>
+    <label>Working hours <input type="number" id="lbHours" class="form-control" value="9" min="1" max="24" step="0.5" style="width:100px" /></label>
+    <label title="The efficiency you want the lines to run at">Target eff % <input type="number" id="lbEff" class="form-control" value="85" min="10" max="150" step="1" style="width:100px" /></label>
+    <label title="Type once and it fills every line. Change a single line in the table.">Forecast (all lines) <input type="number" id="lbFc" class="form-control" placeholder="pieces" min="0" step="10" style="width:130px" /></label>
+    <label title="Minutes to make one piece. Type once and it fills every line.">SMV (all lines) <input type="number" id="lbSmv" class="form-control" placeholder="minutes" min="0" step="0.1" style="width:120px" /></label>
+    <div class="lb-actions">
+        <button type="button" id="lbAuto" class="btn btn-primary"><i class="fa-solid fa-wand-magic-sparkles"></i> Auto-assign jumpers</button>
+        <button type="button" id="lbReset" class="btn btn-outline-secondary"><i class="fa-solid fa-rotate-left"></i> Reset</button>
+    </div>
+</div>
+
+<div class="lb-note"><div class="info"><i class="fa-solid fa-lock"></i> <b>Read only.</b> The cadre database is managed by another system. PTS only reads it. Nothing you type or change on this page is saved, it is only for planning.</div></div>
+<div id="lbNote" class="lb-note"></div>
+<div id="lbTiles" class="lb-tiles"></div>
+
+<div class="lb-card">
+    <div class="lb-title"><i class="fa-solid fa-people-arrows"></i> Lines from the cadre database: type the forecast, move the cadre up and down, see the target and efficiency
+        <small>Grey columns come from the cadre database for that date. Edit the blue boxes. Use the &minus; and + buttons to take people off or add them.</small></div>
+    <div class="lb-scroll"><table class="lb-table" id="lbTable"></table></div>
+</div>
+
+<div class="lb-two">
+    <div class="lb-card">
+        <div class="lb-title"><i class="fa-solid fa-medal"></i> Skill matrix <small id="lbSkillMonth"></small></div>
+        <div class="lb-skillchart"><canvas id="lbSkillChart"></canvas></div>
+        <table class="lb-table lb-small" id="lbSkillTable"></table>
+    </div>
+    <div class="lb-card">
+        <div class="lb-title"><i class="fa-solid fa-circle-info"></i> How to read this</div>
+        <ul class="lb-help">
+            <li>The <b>lines</b> are the teams of the cadre database for that factory and date. <b>Present</b> = Allocated &minus; Absent. Helpers and jumpers are the ones the cadre system shows for that team.</li>
+            <li>Type the <b>Forecast</b> and the <b>SMV</b> (minutes per piece), once in the top boxes or per line. Nothing is taken from the PTS lines.</li>
+            <li><b>Skill</b>: pick the skill level of a line, or leave it on <b>Factory mix</b> (the factory's grades, weighted). The <b>Skill speed %</b> boxes in the skill table say how much faster or slower each grade works than the target efficiency. A better skill level raises the efficiency the line can reach.</li>
+            <li><b>Expected eff</b> = target efficiency &times; skill speed. <b>People needed</b> = SMV &times; forecast &divide; (60 &times; hours &times; expected eff).</li>
+            <li><b>Eff to make forecast</b> is what the line must run at with the people it has. If it is above the expected eff, the line is short.</li>
+            <li><b>Possible output</b> is what the people make at the expected efficiency. Press &minus; or + and watch it and the efficiency change.</li>
+            <li><b>Jumpers free</b> are the jumper-pool people not yet on a line. <b>Auto-assign jumpers</b> sends them to the lines that are shortest of people.</li>
+            <li>The skill grades are counts for the whole factory for the month. The speed % per grade is an assumption you can change.</li>
+        </ul>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>window.LB = { dataUrl: "@Url.Action("Data", "LineBalance")" };</script>
+    <script src="~/js/linebalance.js" asp-append-version="true"></script>
+}

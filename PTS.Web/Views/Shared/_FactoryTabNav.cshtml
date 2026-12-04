@@ -1,0 +1,21 @@
+@model List<FactoryTabItem>
+<div class="factory-tabs-container">
+    <ul class="nav nav-pills factory-tabs" id="factoryTabs" role="tablist">
+        @for (var i = 0; i < Model.Count; i++)
+        {
+            var t = Model[i];
+            <li class="nav-item" role="presentation">
+                <button class="nav-link @(i == 0 ? "active" : "")"
+                        id="@t.Id-tab"
+                        data-bs-toggle="pill"
+                        data-bs-target="#@t.Id"
+                        type="button"
+                        role="tab"
+                        aria-controls="@t.Id"
+                        aria-selected="@(i == 0 ? "true" : "false")">
+                    <i class="fa-regular fa-building"></i> @t.Name <span class="tab-count">@t.Count</span>
+                </button>
+            </li>
+        }
+    </ul>
+</div>

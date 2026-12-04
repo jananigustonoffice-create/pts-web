@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="PTS.Migration/PTS.Migration.csproj" />
+  <Project Path="PTS.Web/PTS.Web.csproj" />
+</Solution>

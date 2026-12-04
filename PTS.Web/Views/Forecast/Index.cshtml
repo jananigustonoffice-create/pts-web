@@ -1,0 +1,275 @@
+﻿@model List<ForecastFactoryGroupViewModel>
+@{
+    ViewData["Title"] = "Forecast";
+
+    var day = DateTime.TryParse(ViewData["Date"]?.ToString(), out var d) ? d : DateTime.Today;
+    var canEdit = (await Access.CanAsync(User, "InputRecorder", ScreenRight.Edit));
+
+    string TabId(int i) => "fc-pane-" + i;
+    var myFactory = ViewData["MyFactory"] as string;
+
+    // the same data as the table, for the PDF report
+    var pdf = new
+    {
+        title = "Forecast",
+        subtitle = day.ToString("dddd, dd MMM yyyy"),
+        fileName = "Forecast-" + day.ToString("yyyy-MM-dd"),
+        landscape = false,
+        user = User.Identity?.Name,
+        sections = Model.Select(g => new
+        {
+            heading = g.FactoryName,
+            note = g.Rows.Sum(r => r.ForecastQty).ToString("N0") + " forecast on " + g.Rows.Select(r => r.LineNo).Distinct().Count() + " lines",
+            columns = new[] { "Line", "Style", "Plan quantity", "Forecast quantity" },
+            rightColumns = new[] { 2, 3 },
+            rows = g.Rows.Select(r => new[] { r.LineNo, r.StyleCode, r.PlanQty.ToString("N0"), r.HasForecast ? r.ForecastQty.ToString("N0") : "-" }),
+            foot = new[] { "", "Total", g.Rows.Sum(r => r.PlanQty).ToString("N0"), g.Rows.Sum(r => r.ForecastQty).ToString("N0") }
+        })
+    };
+}
+
+<div class="data-toolbar">
+    <form method="get" id="searchForm" class="date-nav">
+        <a asp-action="Index" asp-route-date="@day.AddDays(-1).ToString("yyyy-MM-dd")" class="dn-arrow" title="Previous day" aria-label="Previous day"><i class="fa-solid fa-chevron-left"></i></a>
+        <label class="dn-date" title="Click to pick another date">
+            <i class="fa-regular fa-calendar-days"></i>
+            <span><small>@day.ToString("dddd")@(day.Date == DateTime.Today ? " - TODAY" : "")</small><b>@day.ToString("dd MMM yyyy")</b></span>
+            <input type="date" id="dateInput" name="date" value="@day.ToString("yyyy-MM-dd")" onchange="this.form.submit()" />
+        </label>
+        <a asp-action="Index" asp-route-date="@day.AddDays(1).ToString("yyyy-MM-dd")" class="dn-arrow" title="Next day" aria-label="Next day"><i class="fa-solid fa-chevron-right"></i></a>
+        @if (day.Date != DateTime.Today)
+        {
+            <a asp-action="Index" class="btn btn-outline-primary">Today</a>
+        }
+    </form>
+
+    @if (Model.Any())
+    {
+        <button type="button" class="btn btn-pdf ms-auto" data-pdf="download" title="Download the plan as a PDF"><i class="fa-solid fa-file-pdf"></i> Download Plan</button>
+        <button type="button" class="btn btn-pdf" data-pdf="share" title="Share the plan PDF"><i class="fa-solid fa-share-nodes"></i> Share</button>
+        @if (canEdit)
+        {
+            <button type="submit" form="forecastForm" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save forecast</button>
+        }
+    }
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success">@success</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+@if (!Model.Any())
+{
+    <div class="data-card">
+        <div class="empty-state">
+            <i class="fa-regular fa-folder-open"></i>
+            <strong>No plan for this day yet</strong>
+            The forecast sheet is made from the <a asp-controller="LineInRecord" asp-action="Index">Input Recorder</a> plan. Add the day's plan there, and the lines and styles will appear here.
+        </div>
+    </div>
+}
+else
+{
+    <div class="region-tabs" id="factoryTabs" role="tablist" aria-label="Show forecast by factory">
+        @for (var i = 0; i < Model.Count; i++)
+        {
+            <button type="button" class="rt @(i == 0 ? "active" : "")" data-pane="@TabId(i)" data-name="@Model[i].FactoryName" role="tab" aria-selected="@(i == 0 ? "true" : "false")"><i class="fa-regular fa-building"></i> @Model[i].FactoryName <span>@Model[i].Rows.Count</span></button>
+        }
+    </div>
+
+    <p class="list-hint">
+        <i class="fa-solid fa-circle-info"></i>
+        <span>The lines and styles come from the Input Recorder plan. @(canEdit ? "Type the forecast quantity for each line (it cannot be more than the plan), then click Save forecast." : "")</span>
+    </p>
+
+    <form asp-action="SaveDay" method="post" id="forecastForm" novalidate>
+        <input type="hidden" name="date" value="@day.ToString("yyyy-MM-dd")" />
+        @{ var n = 0; }
+        @for (var i = 0; i < Model.Count; i++)
+        {
+            var group = Model[i];
+            var planTotal = group.Rows.Sum(r => r.PlanQty);
+            var fcTotal = group.Rows.Sum(r => r.ForecastQty);
+            var lines = group.Rows.Select(r => r.LineNo).Distinct().Count();
+
+            <div class="factory-pane" id="@TabId(i)" role="tabpanel" style="@(i == 0 ? "" : "display:none")">
+                <div class="summary-row">
+                    <div class="summary-tile"><div class="st-icon"><i class="fa-solid fa-chart-line"></i></div><div><div class="st-value">@fcTotal.ToString("N0")</div><div class="st-label">Forecast pieces</div></div></div>
+                    <div class="summary-tile green"><div class="st-icon"><i class="fa-solid fa-boxes-stacked"></i></div><div><div class="st-value">@planTotal.ToString("N0")</div><div class="st-label">Plan pieces</div></div></div>
+                    <div class="summary-tile teal"><div class="st-icon"><i class="fa-solid fa-diagram-project"></i></div><div><div class="st-value">@lines</div><div class="st-label">Lines planned</div></div></div>
+                </div>
+
+                <div class="rec-grid">
+                    @foreach (var row in group.Rows)
+                    {
+                        <article class="rec-card fc-card @(row.HasForecast && row.ForecastQty > row.PlanQty ? "over" : "")" data-plan="@row.PlanQty">
+                            <header class="rc-head">
+                                <div>
+                                    <span class="rc-line"><i class="fa-solid fa-diagram-project"></i> @row.LineNo</span>
+                                    <span class="rc-date">@day.ToString("ddd, dd MMM yyyy")</span>
+                                </div>
+                                <div class="rc-total"><b>@row.PlanQty.ToString("N0")</b><span>plan pieces</span></div>
+                            </header>
+
+                            <div class="rc-what fc-what">
+                                <div class="rc-style">
+                                    <small>Style</small>
+                                    <div><span class="pill pill-style">@row.StyleCode</span></div>
+                                </div>
+                            </div>
+
+                            <div class="rc-over fc-over" @(row.HasForecast && row.ForecastQty > row.PlanQty ? "" : "hidden")><i class="fa-solid fa-triangle-exclamation"></i> <span>The forecast is more than the plan. It can be at most <b>@row.PlanQty.ToString("N0")</b>.</span></div>
+
+                            <input type="hidden" name="rows[@n].FactoryId" value="@row.FactoryId" />
+                            <input type="hidden" name="rows[@n].StyleId" value="@row.StyleId" />
+                            <input type="hidden" name="rows[@n].LineNo" value="@row.LineNo" />
+
+                            @if (canEdit)
+                            {
+                                <label class="fc-entry @(row.HasForecast ? "filled" : "")">
+                                    <span><i class="fa-solid fa-pen-to-square"></i> Forecast quantity <em class="fc-state">@(row.HasForecast ? "saved" : "type here")</em></span>
+                                    <input type="number" min="0" max="@row.PlanQty" step="1" name="rows[@n].Qty" value="@(row.HasForecast ? row.ForecastQty.ToString("0.##") : "")" class="fc-big" placeholder="Max @row.PlanQty.ToString("N0")" />
+                                    <small>pieces - cannot be more than the plan (@row.PlanQty.ToString("N0"))</small>
+                                </label>
+                            }
+                            else
+                            {
+                                <div class="fc-entry fc-readonly">
+                                    <span>Forecast quantity</span>
+                                    <b>@(row.HasForecast ? row.ForecastQty.ToString("N0") : "-")</b>
+                                </div>
+                            }
+                        </article>
+                        n++;
+                    }
+                </div>
+            </div>
+        }
+
+        @if (canEdit)
+        {
+            <div class="fc-savebar">
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save forecast</button>
+                <span>Empty boxes are not saved.</span>
+            </div>
+        }
+    </form>
+}
+
+@section Scripts {
+    <script type="application/json" id="pdfData">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(pdf))</script>
+    <script src="~/js/pdfreport.js" asp-append-version="true"></script>
+    <script>
+        // Factory tabs
+        (function () {
+            var tabs = document.querySelectorAll("#factoryTabs .rt");
+            var panes = document.querySelectorAll(".factory-pane");
+            function select(id) {
+                panes.forEach(function (p) { p.style.display = p.id === id ? "" : "none"; });
+                tabs.forEach(function (t) {
+                    var on = t.getAttribute("data-pane") === id;
+                    t.classList.toggle("active", on);
+                    t.setAttribute("aria-selected", on ? "true" : "false");
+                });
+                try { sessionStorage.setItem("pts.forecastFactory", id); } catch (e) { }
+            }
+            tabs.forEach(function (t) { t.addEventListener("click", function () { select(t.getAttribute("data-pane")); }); });
+            var saved = null;
+            try { saved = sessionStorage.getItem("pts.forecastFactory"); } catch (e) { }
+            if (saved && document.getElementById(saved)) select(saved);
+            else {
+                // first visit: open the logged-in user's own factory
+                var mine = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(myFactory ?? ""));
+                if (mine) tabs.forEach(function (t) { if (t.getAttribute("data-name") === mine) select(t.getAttribute("data-pane")); });
+            }
+        })();
+
+        // Save stays switched off while any card is still red (the forecast is more than its plan)
+        function refreshSave() {
+            var blocked = document.querySelectorAll("#forecastForm .fc-card.over").length > 0;
+            document.querySelectorAll('button[type="submit"][form="forecastForm"], .fc-savebar button').forEach(function (b) {
+                b.disabled = blocked;
+                b.title = blocked ? "Some forecasts are more than the plan - fix the red cards first" : "";
+            });
+        }
+        refreshSave();
+
+        // the entry box turns green once a quantity is typed, and stays yellow while it is still empty
+        document.querySelectorAll(".fc-entry .fc-big").forEach(function (inp) {
+            var box = inp.closest(".fc-entry"), state = box.querySelector(".fc-state");
+            var card = inp.closest(".fc-card"), warn = card.querySelector(".fc-over");
+            var plan = parseFloat(card.getAttribute("data-plan")) || 0;
+            inp.max = plan;
+
+            // typing: a number bigger than the plan is refused straight away - it can never get smaller by adding digits
+            inp.addEventListener("beforeinput", function (e) {
+                if (!e.data || e.inputType !== "insertText" || !/^\d+$/.test(e.data)) return;
+                var s = inp.selectionStart, t = inp.selectionEnd, val = inp.value;
+                var next = (val.slice(0, s == null ? val.length : s) + e.data + val.slice(t == null ? val.length : t)).replace(/^0+(?=\d)/, "");
+                var n = parseInt(next, 10);
+                if (n > plan) {
+                    e.preventDefault();
+                    card.classList.add("shake");
+                    setTimeout(function () { card.classList.remove("shake"); }, 400);
+                    if (window.ptsToast) window.ptsToast("error", "The forecast cannot be more than the plan (" + plan.toLocaleString() + ").");
+                }
+            });
+            inp.addEventListener("input", function () {
+                var v = parseFloat(inp.value);
+                var has = inp.value !== "" && v > 0;
+                var over = has && v > plan;            // pasted or stepped above the plan
+                box.classList.toggle("filled", has);
+                card.classList.toggle("over", over);
+                if (warn) warn.hidden = !over;
+                if (state) state.textContent = over ? "too high" : has ? "not saved yet" : "type here";
+                refreshSave();
+            });
+
+            // leaving the box: anything above the plan is brought back down to the plan quantity
+            inp.addEventListener("blur", function () {
+                var v = parseFloat(inp.value);
+                if (v > plan) {
+                    inp.value = plan > 0 ? plan : "";
+                    box.classList.toggle("filled", plan > 0);
+                    card.classList.remove("over");
+                    if (warn) warn.hidden = true;
+                    if (state) state.textContent = "not saved yet";
+                    refreshSave();
+                    if (window.ptsToast) window.ptsToast("error", "The forecast cannot be more than the plan (" + plan.toLocaleString() + "). It was changed to " + plan.toLocaleString() + ".");
+                }
+            });
+        });
+
+        // Save: stop if any forecast is still more than its plan (also for lines on another factory tab)
+        var fcForm = document.getElementById("forecastForm");
+        if (fcForm) fcForm.addEventListener("submit", function (e) {
+            var bad = null;
+            fcForm.querySelectorAll(".fc-card").forEach(function (card) {
+                var inp = card.querySelector(".fc-big");
+                var plan = parseFloat(card.getAttribute("data-plan")) || 0;
+                var v = inp ? parseFloat(inp.value) : NaN;
+                if (!bad && inp && v > plan) bad = { card: card, inp: inp, plan: plan };
+            });
+            if (!bad) return;
+            e.preventDefault();
+            var pane = bad.card.closest(".factory-pane");
+            var tab = pane && document.querySelector('#factoryTabs .rt[data-pane="' + pane.id + '"]');
+            if (tab) tab.click();
+            bad.inp.focus();
+            if (window.ptsToast) window.ptsToast("error", "A forecast cannot be more than its plan (" + bad.plan.toLocaleString() + "). Please correct the red card.");
+        });
+
+        // the big date opens the calendar
+        document.querySelectorAll(".dn-date").forEach(function (l) {
+            l.addEventListener("click", function (e) {
+                var i = l.querySelector("input");
+                if (i && i.showPicker) { e.preventDefault(); try { i.showPicker(); } catch (x) { } }
+            });
+        });
+    </script>
+}

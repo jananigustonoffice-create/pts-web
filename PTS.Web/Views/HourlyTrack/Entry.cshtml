@@ -1,0 +1,150 @@
+@model ManufacturingOrderEntryViewModel
+@{
+    ViewData["Title"] = "Add Hourly Track";
+}
+<div class="card-panel" style="max-width:760px;">
+    <form method="post" id="moForm">
+        <input type="hidden" asp-for="ManufacturingOrderId" id="moIdInput" />
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <label class="form-label">Factory</label>
+                <select id="factorySelect" asp-for="FactoryId" class="form-select">
+                    <option value="">Select a factory</option>
+                    @foreach (var f in Model.FactoryOptions)
+                    {
+                        <option value="@f.FactoryId">@f.FactoryName (@f.FactoryCode)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4 mb-3">
+                <label class="form-label">Line</label>
+                <select id="lineSelect" asp-for="LineNo" class="form-select">
+                    <option value="">Select a line</option>
+                </select>
+            </div>
+            <div class="col-md-4 mb-3">
+                <label class="form-label">Style</label>
+                <select id="styleSelect" asp-for="StyleId" class="form-select">
+                    <option value="">Select a style</option>
+                    @foreach (var s in Model.StyleOptions)
+                    {
+                        <option value="@s.StyleId">@s.StyleCode</option>
+                    }
+                </select>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <label asp-for="Date" class="form-label"></label>
+                <input asp-for="Date" id="dateInput" type="date" class="form-control" value="@Model.Date.ToString("yyyy-MM-dd")" />
+            </div>
+        </div>
+
+        <div id="existingBanner" class="alert alert-info py-2" style="display:none;">
+            An entry already exists for this factory/line/style/date - saving will update it.
+        </div>
+
+        <div class="row">
+            <div class="col-md-3 mb-3">
+                <label asp-for="Forecast" class="form-label"></label>
+                <input asp-for="Forecast" id="Forecast" type="number" step="0.01" class="form-control" />
+            </div>
+            <div class="col-md-3 mb-3">
+                <label asp-for="SMV" class="form-label"></label>
+                <input asp-for="SMV" id="SMV" type="number" step="0.01" class="form-control" />
+            </div>
+            <div class="col-md-3 mb-3">
+                <label asp-for="MOQty" class="form-label">MO</label>
+                <input asp-for="MOQty" id="MOQty" type="number" step="0.01" class="form-control" />
+            </div>
+            <div class="col-md-3 mb-3">
+                <label asp-for="HelperQty" class="form-label">Helper</label>
+                <input asp-for="HelperQty" id="HelperQty" type="number" step="0.01" class="form-control" />
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-3 mb-3">
+                <label asp-for="LayMO" class="form-label">Lay MO</label>
+                <input asp-for="LayMO" id="LayMO" type="number" step="0.01" class="form-control" />
+            </div>
+            <div class="col-md-3 mb-3">
+                <label asp-for="LayHelper" class="form-label">Lay Helper</label>
+                <input asp-for="LayHelper" id="LayHelper" type="number" step="0.01" class="form-control" />
+            </div>
+            <div class="col-md-3 mb-3">
+                <label asp-for="SewingQty" class="form-label">Sewing SMV</label>
+                <input asp-for="SewingQty" id="SewingQty" type="number" step="0.01" class="form-control" />
+            </div>
+            <div class="col-md-3 mb-3">
+                <label asp-for="HeatQty" class="form-label">Helper SMV</label>
+                <input asp-for="HeatQty" id="HeatQty" type="number" step="0.01" class="form-control" />
+            </div>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<script>
+    (function () {
+        var factoryOptions = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.FactoryOptions));
+        var factorySelect = document.getElementById("factorySelect");
+        var lineSelect = document.getElementById("lineSelect");
+        var styleSelect = document.getElementById("styleSelect");
+        var dateInput = document.getElementById("dateInput");
+        var moIdInput = document.getElementById("moIdInput");
+        var existingBanner = document.getElementById("existingBanner");
+
+        function populateLines() {
+            var factory = factoryOptions.find(function (f) { return f.FactoryId == factorySelect.value; });
+            lineSelect.innerHTML = '<option value="">Select a line</option>';
+            if (!factory) return;
+            factory.Lines.forEach(function (l) {
+                var opt = document.createElement("option");
+                opt.value = l;
+                opt.textContent = l;
+                lineSelect.appendChild(opt);
+            });
+        }
+
+        function loadContext() {
+            if (!factorySelect.value || !lineSelect.value || !styleSelect.value || !dateInput.value) return;
+
+            var url = "/ManufacturingOrder/Context?factoryId=" + factorySelect.value +
+                "&lineNo=" + encodeURIComponent(lineSelect.value) +
+                "&styleId=" + styleSelect.value +
+                "&date=" + dateInput.value;
+
+            fetch(url)
+                .then(function (r) { return r.json(); })
+                .then(function (ctx) {
+                    moIdInput.value = ctx.exists ? ctx.manufacturingOrderId : 0;
+                    existingBanner.style.display = ctx.exists ? "block" : "none";
+
+                    document.getElementById("Forecast").value  = ctx.forecast  ?? 0;
+                    document.getElementById("SMV").value       = ctx.smv       ?? 0;
+                    document.getElementById("MOQty").value     = ctx.moQty     ?? 0;
+                    document.getElementById("HelperQty").value = ctx.helperQty ?? 0;
+                    document.getElementById("LayMO").value     = ctx.layMO     ?? 0;
+                    document.getElementById("LayHelper").value = ctx.layHelper ?? 0;
+                    document.getElementById("SewingQty").value = ctx.sewingQty ?? 0;
+                    document.getElementById("HeatQty").value   = ctx.heatQty   ?? 0;
+                })
+                .catch(function (err) { console.error("Context load failed:", err); });
+        }
+
+        factorySelect.addEventListener("change", function () { populateLines(); loadContext(); });
+        lineSelect.addEventListener("change", loadContext);
+        styleSelect.addEventListener("change", loadContext);
+        dateInput.addEventListener("change", loadContext);
+
+        populateLines();
+    })();
+</script>

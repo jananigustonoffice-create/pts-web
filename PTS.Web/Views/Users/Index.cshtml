@@ -1,0 +1,688 @@
+@model List<PTS.Web.ViewModels.UserListItemViewModel>
+@{
+    ViewData["Title"] = "Users";
+}
+
+<style>
+    /* ==========================================
+           PAGE TOOLBAR
+        ========================================== */
+    .page-toolbar {
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 20px;
+    }
+
+        .page-toolbar .btn-primary {
+            background: linear-gradient(135deg, var(--brand-600), var(--brand-400));
+            border: none;
+            padding: 10px 24px;
+            border-radius: 10px;
+            font-weight: 500;
+            font-size: 14px;
+            color: #fff;
+            transition: all 0.25s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+        }
+
+            .page-toolbar .btn-primary:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 6px 20px rgba(var(--brand-rgb), 0.35);
+                color: #fff;
+            }
+
+    /* ==========================================
+           ALERTS
+        ========================================== */
+    .alert {
+        padding: 14px 18px;
+        border-radius: 10px;
+        margin-bottom: 20px;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border: none;
+    }
+
+    .alert-success {
+        background: #ecfdf5;
+        color: #065f46;
+        border-left: 4px solid #10b981;
+    }
+
+    .alert-danger {
+        background: #fef2f2;
+        color: #991b1b;
+        border-left: 4px solid #ef4444;
+    }
+
+    .alert .close-btn {
+        margin-left: auto;
+        background: none;
+        border: none;
+        font-size: 18px;
+        cursor: pointer;
+        color: inherit;
+        opacity: 0.6;
+        transition: opacity 0.2s;
+        padding: 0 4px;
+    }
+
+        .alert .close-btn:hover {
+            opacity: 1;
+        }
+
+    /* ==========================================
+           TABLE
+        ========================================== */
+    .card-panel {
+        background: #ffffff;
+        border-radius: 16px;
+        box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+        overflow: hidden;
+        padding: 0;
+    }
+
+    .table-modern {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+    }
+
+        .table-modern thead {
+            background: #f8fafc;
+            border-bottom: 2px solid #e5e7eb;
+        }
+
+            .table-modern thead th {
+                padding: 14px 18px;
+                text-align: left;
+                font-weight: 600;
+                font-size: 12px;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+                color: #fef2f2;
+            }
+
+        .table-modern tbody tr {
+            border-bottom: 1px solid #f1f3f5;
+            transition: background 0.15s ease;
+        }
+
+            .table-modern tbody tr:hover {
+                background: #fafbfc;
+            }
+
+            .table-modern tbody tr:last-child {
+                border-bottom: none;
+            }
+
+        .table-modern tbody td {
+            padding: 14px 18px;
+            vertical-align: middle;
+            color: #1f2937;
+        }
+
+        .table-modern .user-name {
+            font-weight: 500;
+            color: #1a1a2e;
+        }
+
+        .table-modern .user-email {
+            color: #6b7280;
+            font-size: 13px;
+        }
+
+    /* ==========================================
+           ROLE BADGES
+        ========================================== */
+    .role-badge {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: 500;
+        margin-right: 4px;
+        letter-spacing: 0.3px;
+    }
+
+        .role-badge.admin {
+            background: #fef2f2;
+            color: #dc2626;
+        }
+
+        .role-badge.supervisor {
+            background: #fffbeb;
+            color: #d97706;
+        }
+
+        .role-badge.viewer {
+            background: #eff6ff;
+            color: #2563eb;
+        }
+
+        .role-badge.operator {
+            background: #ecfdf5;
+            color: #059669;
+        }
+
+        .role-badge.default {
+            background: #f3f4f6;
+            color: #6b7280;
+        }
+
+    /* ==========================================
+           STATUS BADGES
+        ========================================== */
+    .status-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 14px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 500;
+    }
+
+        .status-badge.active {
+            background: #ecfdf5;
+            color: #065f46;
+        }
+
+            .status-badge.active::before {
+                content: '';
+                width: 6px;
+                height: 6px;
+                background: #10b981;
+                border-radius: 50%;
+                display: inline-block;
+                -webkit-animation: pulse-dot 1.5s infinite;
+                animation: pulse-dot 1.5s infinite;
+            }
+
+        .status-badge.locked {
+            background: #fef2f2;
+            color: #991b1b;
+        }
+
+            .status-badge.locked::before {
+                content: '';
+                width: 6px;
+                height: 6px;
+                background: #ef4444;
+                border-radius: 50%;
+                display: inline-block;
+            }
+
+    /* ==========================================
+           ANIMATIONS
+        ========================================== */
+    @@-webkit-keyframes pulse-dot {
+        0%, 100% {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        50% {
+            opacity: 0.5;
+            transform: scale(0.8);
+        }
+    }
+
+    @@keyframes pulse-dot {
+        0%, 100% {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        50% {
+            opacity: 0.5;
+            transform: scale(0.8);
+        }
+    }
+
+    /* ==========================================
+           ACTION BUTTONS
+        ========================================== */
+    .action-group {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+
+    .btn-action {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 6px 14px;
+        border: none;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-decoration: none;
+        white-space: nowrap;
+        font-family: inherit;
+        background: transparent;
+        color: #6b7280;
+        min-width: 70px;
+    }
+
+        .btn-action .icon {
+            font-size: 14px;
+        }
+
+        /* --- Edit Button --- */
+        .btn-action.edit {
+            background: #eff6ff;
+            color: #2563eb;
+        }
+
+            .btn-action.edit:hover {
+                background: #dbeafe;
+                transform: translateY(-2px);
+                box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+            }
+
+        /* --- Lock Button --- */
+        .btn-action.lock {
+            background: #fef2f2;
+            color: #dc2626;
+        }
+
+            .btn-action.lock:hover {
+                background: #fee2e2;
+                transform: translateY(-2px);
+                box-shadow: 0 4px 12px rgba(220, 38, 38, 0.25);
+            }
+
+        /* --- Unlock Button --- */
+        .btn-action.unlock {
+            background: #ecfdf5;
+            color: #059669;
+        }
+
+            .btn-action.unlock:hover {
+                background: #d1fae5;
+                transform: translateY(-2px);
+                box-shadow: 0 4px 12px rgba(5, 150, 105, 0.25);
+            }
+
+        /* --- Delete Button --- */
+        .btn-action.delete {
+            background: #fef2f2;
+            color: #dc2626;
+        }
+
+            .btn-action.delete:hover {
+                background: #fee2e2;
+                transform: translateY(-2px);
+                box-shadow: 0 4px 12px rgba(220, 38, 38, 0.25);
+            }
+
+    /* ==========================================
+           MODAL
+        ========================================== */
+    .modal-overlay {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.5);
+        backdrop-filter: blur(4px);
+        z-index: 1000;
+        align-items: center;
+        justify-content: center;
+    }
+
+        .modal-overlay.show {
+            display: flex;
+        }
+
+    .modal-box {
+        background: #fff;
+        border-radius: 16px;
+        max-width: 420px;
+        width: 90%;
+        padding: 28px 32px 24px;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+    }
+
+        .modal-box .modal-icon {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: #fef2f2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 16px;
+            font-size: 24px;
+            color: #dc2626;
+        }
+
+        .modal-box h4 {
+            text-align: center;
+            font-size: 18px;
+            font-weight: 600;
+            color: #1a1a2e;
+            margin: 0 0 8px;
+        }
+
+        .modal-box p {
+            text-align: center;
+            color: #6b7280;
+            font-size: 14px;
+            margin: 0 0 4px;
+            line-height: 1.6;
+        }
+
+        .modal-box .text-danger {
+            color: #dc2626;
+            font-size: 13px;
+            text-align: center;
+            margin: 8px 0 16px;
+        }
+
+        .modal-box .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 16px;
+        }
+
+            .modal-box .modal-actions .btn {
+                padding: 10px 24px;
+                border: none;
+                border-radius: 10px;
+                font-size: 14px;
+                font-weight: 500;
+                cursor: pointer;
+                transition: all 0.2s ease;
+                min-width: 100px;
+                font-family: inherit;
+            }
+
+            .modal-box .modal-actions .btn-cancel {
+                background: #f3f4f6;
+                color: #4b5563;
+            }
+
+                .modal-box .modal-actions .btn-cancel:hover {
+                    background: #e5e7eb;
+                }
+
+            .modal-box .modal-actions .btn-danger {
+                background: #dc2626;
+                color: #fff;
+            }
+
+                .modal-box .modal-actions .btn-danger:hover {
+                    background: #b91c1c;
+                    box-shadow: 0 4px 16px rgba(220, 38, 38, 0.3);
+                }
+
+    /* ==========================================
+           RESPONSIVE
+        ========================================== */
+    @@media (max-width: 768px) {
+        .table-modern {
+            font-size: 13px;
+        }
+
+            .table-modern thead th,
+            .table-modern tbody td {
+                padding: 10px 12px;
+            }
+
+        .action-group {
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        .btn-action {
+            padding: 4px 10px;
+            font-size: 12px;
+            min-width: 60px;
+        }
+
+            .btn-action .icon {
+                font-size: 13px;
+            }
+
+        .status-badge {
+            padding: 3px 10px;
+            font-size: 11px;
+        }
+
+        .role-badge {
+            padding: 3px 8px;
+            font-size: 10px;
+        }
+    }
+
+    @@media (max-width: 480px) {
+        .table-modern thead th:nth-child(3),
+        .table-modern tbody td:nth-child(3) {
+            display: none;
+        }
+
+        .table-modern thead th,
+        .table-modern tbody td {
+            padding: 8px 10px;
+            font-size: 12px;
+        }
+
+        .btn-action {
+            padding: 3px 8px;
+            font-size: 11px;
+            min-width: 50px;
+        }
+
+            .btn-action .icon {
+                font-size: 12px;
+            }
+    }
+</style>
+
+<!-- ==========================================
+     PAGE TOOLBAR
+========================================== -->
+<div class="page-toolbar">
+    <a asp-action="Create" class="btn-primary">
+        <i class="fas fa-user-plus"></i> New User
+    </a>
+</div>
+
+<!-- ==========================================
+     ALERTS
+========================================== -->
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success" role="alert">
+        <i class="fas fa-check-circle"></i>
+        @success
+        <button type="button" class="close-btn" onclick="this.parentElement.remove()">&times;</button>
+    </div>
+}
+
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger" role="alert">
+        <i class="fas fa-exclamation-circle"></i>
+        @error
+        <button type="button" class="close-btn" onclick="this.parentElement.remove()">&times;</button>
+    </div>
+}
+
+<!-- ==========================================
+     TABLE
+========================================== -->
+<div class="card-panel">
+    <table class="table-modern">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Department</th>
+                <th>Factory</th>
+                <th>Role(s)</th>
+                <th>Status</th>
+                <th style="min-width: 330px;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var u in Model)
+            {
+                <tr>
+                    <td>
+                        <span class="user-name">@u.DisplayName</span>
+                    </td>
+                    <td>
+                        <span class="user-email">@u.Email</span>
+                    </td>
+                    <td>@(string.IsNullOrEmpty(u.DepartmentName) ? "-" : u.DepartmentName)</td>
+                    <td>@(string.IsNullOrEmpty(u.FactoryName) ? "-" : u.FactoryName)</td>
+                    <td>
+                        @foreach (var role in u.Roles)
+                        {
+                            <span class="role-badge @(role == "Admin" ? "admin" : role == "Supervisor" ? "supervisor" : role == "Viewer" ? "viewer" : role == "Operator" ? "operator" : "default")">
+                                @PTS.Web.Models.Roles.Display(role)
+                            </span>
+                        }
+                    </td>
+                    <td>
+                        <span class="status-badge @(u.LockedOut ? "locked" : "active")">
+                            @(u.LockedOut ? "Locked" : "Active")
+                        </span>
+                    </td>
+                    <td>
+                        <div class="action-group">
+
+                            <!-- ✅ Edit Button -->
+                            <a asp-action="Edit" asp-route-id="@u.Id" class="btn-action edit" title="Edit User">
+                                <i class="fas fa-edit icon"></i> Edit
+                            </a>
+
+                            <a asp-action="Permissions" asp-route-id="@u.Id" class="btn-action edit" title="Screen privileges">
+                                <i class="fas fa-user-shield icon"></i> Privileges
+                            </a>
+
+                            <!-- ✅ Lock/Unlock Button -->
+                            <form asp-action="ToggleLock" asp-route-id="@u.Id" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn-action @(u.LockedOut ? "unlock" : "lock")"
+                                        title="@(u.LockedOut ? "Unlock User" : "Lock User")">
+                                    <i class="fas fa-@(u.LockedOut ? "lock-open" : "lock") icon"></i>
+                                    @(u.LockedOut ? "Unlock" : "Lock")
+                                </button>
+                            </form>
+
+                            <!-- ✅ Delete Button -->
+                            <button type="button" class="btn-action delete"
+                                    title="Delete User"
+                                    onclick="openDeleteModal('@u.Id', '@u.DisplayName')">
+                                <i class="fas fa-trash-alt icon"></i> Delete
+                            </button>
+
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <div class="lpager" id="pagerMount"></div>
+</div>
+
+<!-- ==========================================
+     DELETE CONFIRMATION MODAL
+========================================== -->
+<div class="modal-overlay" id="deleteModal">
+    <div class="modal-box">
+        <div class="modal-icon">
+            <i class="fas fa-trash-alt"></i>
+        </div>
+        <h4>Confirm Delete</h4>
+        <p>Are you sure you want to delete</p>
+        <p><strong id="deleteUserName" style="color:#1a1a2e;"></strong>?</p>
+        <p class="text-danger">
+            <i class="fas fa-exclamation-triangle"></i> This action cannot be undone!
+        </p>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-cancel" onclick="closeDeleteModal()">Cancel</button>
+            <form id="deleteForm" method="post" asp-action="Delete" class="d-inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" id="deleteUserId" />
+                <button type="submit" class="btn btn-danger">Delete</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ==========================================
+     SCRIPTS
+========================================== -->
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            var rows = Array.prototype.slice.call(document.querySelectorAll("table.table-modern tbody tr"));
+            if (rows.length) ptsPager({ items: function () { return rows; }, mount: document.getElementById("pagerMount"), key: "users", sizes: [10, 25, 50, 100], label: "users" });
+        });
+    </script>
+    <script>
+        // ==========================================
+        // DELETE MODAL
+        // ==========================================
+        function openDeleteModal(userId, userName) {
+            document.getElementById('deleteUserName').textContent = userName;
+            document.getElementById('deleteUserId').value = userId;
+            document.getElementById('deleteModal').classList.add('show');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('deleteModal').classList.remove('show');
+            document.body.style.overflow = '';
+        }
+
+        // Close modal on overlay click
+        document.getElementById('deleteModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeDeleteModal();
+            }
+        });
+
+        // Close modal on Escape key
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeDeleteModal();
+            }
+        });
+
+        // ==========================================
+        // AUTO DISMISS ALERTS
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', function() {
+            var alerts = document.querySelectorAll('.alert');
+            alerts.forEach(function(el) {
+                setTimeout(function() {
+                    el.style.transition = 'opacity 0.5s ease, transform 0.3s ease';
+                    el.style.opacity = '0';
+                    el.style.transform = 'translateY(-10px)';
+                    setTimeout(function() {
+                        if (el.parentNode) el.remove();
+                    }, 500);
+                }, 5000);
+            });
+        });
+    </script>
+}

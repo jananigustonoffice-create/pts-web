@@ -1,0 +1,44 @@
+@model ReasonFormViewModel
+@{ var isEditing = Model.DepartmentReasonId != 0; }
+
+<div class="form-shell" style="max-width:560px;">
+    <div class="form-head">
+        <div class="fh-icon"><i class="fa-solid fa-comment-dots"></i></div>
+        <div>
+            <h2>@(isEditing ? "Edit reason" : "Add a new reason")</h2>
+            <p>A reason a line can choose when its QC-out is below the hourly target.</p>
+        </div>
+        <button type="button" class="modal-x" data-bs-dismiss="modal" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <form method="post" class="js-once" novalidate>
+        <div class="form-body">
+            <input type="hidden" asp-for="DepartmentReasonId" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+
+            <div class="field">
+                <label asp-for="Department">Department <span class="req">*</span></label>
+                <input asp-for="Department" class="form-control caps-input" list="deptList" placeholder="e.g. MAINTENANCE" autocomplete="off" />
+                <datalist id="deptList">
+                    @foreach (var d in Model.DepartmentOptions)
+                    {
+                        <option value="@d"></option>
+                    }
+                </datalist>
+                <span class="hint">Choose one from the list, or type a new department. Saved in CAPITAL letters.</span>
+                <span asp-validation-for="Department" class="text-danger small"></span>
+            </div>
+
+            <div class="field">
+                <label asp-for="Reason">Reason <span class="req">*</span></label>
+                <input asp-for="Reason" class="form-control" placeholder="e.g. Machine breakdown" autocomplete="off" />
+                <span asp-validation-for="Reason" class="text-danger small"></span>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save reason</button>
+            <a asp-action="Index" class="btn btn-outline-secondary js-cancel">Cancel</a>
+        </div>
+    </form>
+</div>

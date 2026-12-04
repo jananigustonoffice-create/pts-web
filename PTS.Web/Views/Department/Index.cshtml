@@ -1,0 +1,36 @@
+@model List<Department>
+@{
+    ViewData["Title"] = "Departments";
+    var counts = (Dictionary<int, int>)ViewData["UserCounts"]!;
+}
+<div class="page-toolbar">
+    <a asp-action="Create" class="btn btn-primary ms-auto"><i class="fa-solid fa-plus"></i> Add department</a>
+</div>
+@if (TempData["Success"] is string ok) { <div class="alert alert-success">@ok</div> }
+@if (TempData["Error"] is string err) { <div class="alert alert-danger">@err</div> }
+<div class="card-panel p-0">
+    <table class="table-modern">
+        <thead><tr><th>Code</th><th>Department</th><th>Users</th><th>Status</th><th style="width:200px">Actions</th></tr></thead>
+        <tbody>
+            @foreach (var d in Model)
+            {
+                <tr>
+                    <td><b>@d.DepartmentCode</b></td>
+                    <td>@d.DepartmentName</td>
+                    <td>@(counts.TryGetValue(d.DepartmentId, out var n) ? n : 0)</td>
+                    <td><span class="badge @(d.IsActive ? "bg-success" : "bg-secondary")">@(d.IsActive ? "Active" : "Inactive")</span></td>
+                    <td class="d-flex gap-2">
+                        <a asp-action="Edit" asp-route-id="@d.DepartmentId" class="btn btn-sm btn-outline-primary">Edit</a>
+                        <form asp-action="Delete" asp-route-id="@d.DepartmentId" method="post" onsubmit="return confirm('Delete this department?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            @if (!Model.Any())
+            {
+                <tr><td colspan="5" class="text-muted text-center py-4">No departments yet. Click Add department.</td></tr>
+            }
+        </tbody>
+    </table>
+</div>

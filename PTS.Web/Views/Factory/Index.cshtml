@@ -1,0 +1,314 @@
+@model List<Factory>
+@{
+    ViewData["Title"] = "Factories";
+
+    var categories = new[] { "DEFAULT", "ASSEMBLE", "COMPONENT", "POUCH" };
+    string Cat(string line)
+    {
+        var u = (line ?? "").ToUpperInvariant();
+        foreach (var c in categories) if (u.StartsWith(c)) return c;
+        return "OTHER";
+    }
+    int CatOrder(string line)
+    {
+        var c = Cat(line);
+        return c == "OTHER" ? -1 : Array.IndexOf(categories, c);
+    }
+    int Num(string line)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(line ?? "", @"\d+");
+        return m.Success && int.TryParse(m.Value, out var n) ? n : int.MaxValue;
+    }
+
+    var canEdit = (await Access.CanAsync(User, "Factory", ScreenRight.Edit));
+    var totalLines = Model.Sum(f => f.Lines.Count);
+    var intlCount = Model.Count(f => f.Region == FactoryRegion.International);
+    var slCount = Model.Count - intlCount;
+    const int visibleChips = 6;
+}
+
+<div class="page-toolbar">
+    <form method="get" class="d-flex gap-2">
+        <div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input type="text" name="q" value="@ViewData["Query"]" class="form-control" placeholder="Search by factory name or code..." /></div>
+        <button type="submit" class="btn btn-primary">Search</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Clear</a>
+    </form>
+    @if (canEdit)
+    {
+        <a asp-action="Create" class="btn btn-primary ms-auto js-factory-modal"><i class="fa-solid fa-plus"></i> Add factory</a>
+    }
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success">@success</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+<div class="summary-row">
+    <div class="summary-tile"><div class="st-icon"><i class="fa-regular fa-building"></i></div><div><div class="st-value">@Model.Count</div><div class="st-label">@(string.IsNullOrWhiteSpace(ViewData["Query"] as string) ? "All factories" : "Factories found")</div></div></div>
+    <div class="summary-tile green"><div class="st-icon"><i class="fa-solid fa-location-dot"></i></div><div><div class="st-value">@slCount</div><div class="st-label">Sri Lanka</div></div></div>
+    <div class="summary-tile amber"><div class="st-icon"><i class="fa-solid fa-earth-asia"></i></div><div><div class="st-value">@intlCount</div><div class="st-label">International</div></div></div>
+    <div class="summary-tile teal"><div class="st-icon"><i class="fa-solid fa-diagram-project"></i></div><div><div class="st-value">@totalLines</div><div class="st-label">Production lines</div></div></div>
+</div>
+
+<div class="region-tabs" id="regionTabs" role="tablist" aria-label="Show factories by location">
+    <button type="button" class="rt active" data-region="all" role="tab" aria-selected="true"><i class="fa-solid fa-globe"></i> All factories <span>@Model.Count</span></button>
+    <button type="button" class="rt" data-region="Sri Lanka" role="tab" aria-selected="false"><i class="fa-solid fa-location-dot"></i> Sri Lanka <span>@slCount</span></button>
+    <button type="button" class="rt" data-region="International" role="tab" aria-selected="false"><i class="fa-solid fa-earth-asia"></i> International <span>@intlCount</span></button>
+</div>
+
+<p class="list-hint">
+    <i class="fa-solid fa-circle-info"></i>
+    @if (string.IsNullOrWhiteSpace(ViewData["Query"] as string))
+    {
+        <span>Showing all factories. Use the tabs to see Sri Lanka and International factories separately.</span>
+    }
+    else
+    {
+        <span>Showing factories matching '@ViewData["Query"]'. Use the tabs to filter by location.</span>
+    }
+</p>
+
+@if (!Model.Any())
+{
+    <div class="data-card">
+        <div class="empty-state"><i class="fa-regular fa-folder-open"></i><strong>No factories found</strong>Try a different search, or add a new factory.</div>
+    </div>
+}
+else
+{
+    <div class="data-card d-none" id="regionEmpty">
+        <div class="empty-state"><i class="fa-solid fa-earth-asia"></i><strong>No factories here yet</strong>There are no factories in this location. Click <b>Add factory</b> to create one.</div>
+    </div>
+
+    <div class="factory-grid" id="factoryGrid">
+        @foreach (var f in Model)
+        {
+            var lines = f.Lines.Select(l => l.LineNo).OrderBy(CatOrder).ThenBy(Num).ThenBy(l => l).ToList();
+            var groups = lines.GroupBy(Cat).OrderBy(g => CatOrder(g.First())).ToList();
+
+            var isIntl = f.Region == FactoryRegion.International;
+
+            var hasNote = !string.IsNullOrWhiteSpace(f.Note);
+
+            <article class="factory-card" data-region="@f.Region">
+                <header class="fc-head">
+                    <span class="fc-code">@f.FactoryCode</span>
+                    <div class="fc-title">
+                        <h3>@f.FactoryName</h3>
+                        <span class="region-pill @(isIntl ? "r-intl" : "r-sl")"><i class="fa-solid @(isIntl ? "fa-earth-asia" : "fa-location-dot")"></i> @f.Region</span>
+                    </div>
+                </header>
+
+                <div class="fc-facts">
+                    <div class="fact"><span class="fl">Working period/hours</span><span class="fv">@f.WorkingHours.ToString("0.##")<small>hrs / day</small></span></div>
+                    <div class="fact"><span class="fl">Cycle time</span><span class="fv">@f.CycleTime.ToString("0.##")</span></div>
+                    <div class="fact"><span class="fl">Lines</span><span class="fv">@lines.Count</span></div>
+                </div>
+
+                @if (hasNote)
+                {
+                    <div class="fc-note" role="note">
+                        <i class="fa-solid fa-thumbtack"></i>
+                        <div><b>Special note</b><p>@f.Note</p></div>
+                    </div>
+                }
+
+                <div class="fc-body">
+                    <div class="fc-label">Production lines</div>
+                    @if (groups.Any())
+                    {
+                        <div class="fc-groups">
+                            @foreach (var g in groups)
+                            {
+                                <span class="cat-count cat-@g.Key.ToLower()"><i></i>@(g.Key == "OTHER" ? "Numbered" : char.ToUpper(g.Key[0]) + g.Key.Substring(1).ToLower()) <b>@g.Count()</b></span>
+                            }
+                        </div>
+
+                        <div class="line-chips">
+                            @for (var i = 0; i < lines.Count; i++)
+                            {
+                                <span class="line-chip cat-@Cat(lines[i]).ToLower() @(i >= visibleChips ? "extra d-none" : "")">@lines[i]</span>
+                            }
+                            @if (lines.Count > visibleChips)
+                            {
+                                <button type="button" class="more-btn" data-more="@(lines.Count - visibleChips)">+@(lines.Count - visibleChips) more</button>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <span class="text-muted small">No lines added yet.</span>
+                    }
+                </div>
+
+                @if (canEdit)
+                {
+                    <footer class="fc-foot">
+                        <a asp-action="Edit" asp-route-id="@f.FactoryId" class="fc-btn js-factory-modal"><i class="fa-solid fa-pen"></i> Edit</a>
+                        @if (await Access.CanAsync(User, "Factory", ScreenRight.Delete))
+                        {
+                            <form asp-action="Delete" asp-route-id="@f.FactoryId" method="post" onsubmit="return confirm('Delete factory @f.FactoryCode and its @lines.Count line(s)? This cannot be undone.');">
+                                <button type="submit" class="fc-btn danger"><i class="fa-solid fa-trash-can"></i> Delete</button>
+                            </form>
+                        }
+                    </footer>
+                }
+            </article>
+        }
+    </div>
+    <div class="lpager" id="pagerMount"></div>
+}
+
+@if (canEdit)
+{
+    <!-- Add / Edit factory popup (the form is loaded into it from the server) -->
+    <div class="modal fade" id="factoryModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-body p-0" id="factoryModalBody"></div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var modalEl = document.getElementById("factoryModal");
+            if (!modalEl) return;
+            var body = document.getElementById("factoryModalBody");
+            // Move the popup out of the animated page area to <body>. Left inside it, the popup is trapped
+            // beneath the dark backdrop (looks greyed out and cannot be clicked).
+            document.body.appendChild(modalEl);
+            var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            var currentUrl = "";
+            var headers = { "X-Requested-With": "XMLHttpRequest" };
+
+            function runScripts(container) {
+                container.querySelectorAll("script").forEach(function (old) {
+                    var s = document.createElement("script");
+                    s.text = old.textContent;
+                    old.parentNode.replaceChild(s, old);
+                });
+            }
+
+            function bindForm() {
+                var form = body.querySelector("form");
+                if (!form) return;
+
+                body.querySelectorAll(".js-cancel").forEach(function (a) {
+                    a.addEventListener("click", function (e) { e.preventDefault(); modal.hide(); });
+                });
+
+                form.addEventListener("submit", function (e) {
+                    if (e.defaultPrevented) return;   // the form itself blocked it (e.g. no lines added)
+                    e.preventDefault();
+
+                    var btn = form.querySelector("button[type=submit]");
+                    var label = btn.innerHTML;
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+
+                    fetch(currentUrl, { method: "POST", body: new FormData(form), headers: headers, credentials: "same-origin" })
+                        .then(function (r) {
+                            if (r.redirected) { window.location.reload(); return null; }
+                            var type = r.headers.get("content-type") || "";
+                            if (type.indexOf("application/json") >= 0) return r.json();
+                            return r.text().then(function (html) { return { html: html }; });
+                        })
+                        .then(function (res) {
+                            if (!res) return;
+                            if (res.ok) { window.location.reload(); return; }   // saved: refresh the list
+                            show(res.html);                                        // validation errors: show them in the popup
+                        })
+                        .catch(function () {
+                            btn.disabled = false;
+                            btn.innerHTML = label;
+                            window.ptsToast("error", "Could not save. Please check your connection and try again.");
+                        });
+                });
+            }
+
+            function show(html) {
+                body.innerHTML = html;
+                runScripts(body);
+                bindForm();
+                var first = body.querySelector("input:not([type=hidden]):not([readonly])");
+                setTimeout(function () { if (first) first.focus(); }, 150);
+            }
+
+            function open(url) {
+                currentUrl = url;
+                body.innerHTML = '<div class="modal-loading"><div class="spinner-border" role="status"></div><span>Loading...</span></div>';
+                modal.show();
+                fetch(url, { headers: headers, credentials: "same-origin" })
+                    .then(function (r) {
+                        if (r.redirected || !r.ok) { window.location.href = url; return null; }
+                        return r.text();
+                    })
+                    .then(function (html) { if (html) show(html); })
+                    .catch(function () { window.location.href = url; });
+            }
+
+            document.querySelectorAll(".js-factory-modal").forEach(function (a) {
+                a.addEventListener("click", function (e) {
+                    e.preventDefault();
+                    open(a.getAttribute("href"));
+                });
+            });
+        })();
+    </script>
+    <script>
+        // Region tabs: All / Sri Lanka / International
+        (function () {
+            var tabs = document.querySelectorAll("#regionTabs .rt");
+            var cards = document.querySelectorAll("#factoryGrid .factory-card");
+            var grid = document.getElementById("factoryGrid");
+            var empty = document.getElementById("regionEmpty");
+            if (!tabs.length || !grid) return;
+            var pager = ptsPager({ items: function () { return Array.prototype.slice.call(cards); }, mount: document.getElementById("pagerMount"), key: "factories", sizes: [6, 12, 24, 48], label: "factories" });
+
+            function select(region) {
+                var shown = 0;
+                cards.forEach(function (c) {
+                    var ok = region === "all" || c.getAttribute("data-region") === region;
+                    c.setAttribute("data-filtered", ok ? "0" : "1");
+                    if (ok) shown++;
+                });
+                pager.refresh(true);
+                tabs.forEach(function (t) {
+                    var on = t.getAttribute("data-region") === region;
+                    t.classList.toggle("active", on);
+                    t.setAttribute("aria-selected", on ? "true" : "false");
+                });
+                empty.classList.toggle("d-none", shown > 0);
+                grid.style.display = shown > 0 ? "" : "none";
+                try { sessionStorage.setItem("pts.factoryRegion", region); } catch (e) { }
+            }
+            tabs.forEach(function (t) {
+                t.addEventListener("click", function () { select(t.getAttribute("data-region")); });
+            });
+
+            var saved = "all";
+            try { saved = sessionStorage.getItem("pts.factoryRegion") || "all"; } catch (e) { }
+            select(saved);
+        })();
+
+        document.querySelectorAll(".more-btn").forEach(function (btn) {
+            var count = btn.getAttribute("data-more");
+            btn.addEventListener("click", function () {
+                var wrap = btn.closest(".line-chips");
+                var hidden = wrap.querySelectorAll(".line-chip.extra");
+                var expanded = btn.getAttribute("data-open") === "1";
+                hidden.forEach(function (c) { c.classList.toggle("d-none", expanded); });
+                btn.setAttribute("data-open", expanded ? "0" : "1");
+                btn.textContent = expanded ? "+" + count + " more" : "Show less";
+            });
+        });
+    </script>
+}

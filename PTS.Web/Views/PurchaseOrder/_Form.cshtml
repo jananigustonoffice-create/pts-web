@@ -1,0 +1,181 @@
+@model PurchaseOrderFormViewModel
+@{ var isEditing = Model.PurchaseOrderId != 0; }
+
+<div class="form-shell wide">
+    <div class="form-head">
+        <div class="fh-icon"><i class="fa-solid fa-file-invoice"></i></div>
+        <div>
+            <h2>@(isEditing ? "Edit purchase order" : "Add a new purchase order")</h2>
+            <p>Choose the style and colour, enter the PO number, then type the quantity for each size.</p>
+        </div>
+        <button type="button" class="modal-x" data-bs-dismiss="modal" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <form method="post" id="poForm" class="js-once" novalidate>
+        <div class="form-body">
+            <input type="hidden" asp-for="PurchaseOrderId" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+
+            <div class="form-section">
+                <div class="form-section-title"><span class="step">1</span> Order details</div>
+                <div class="row">
+                    <div class="col-md-3 field">
+                        <label asp-for="PONumber">PO number <span class="req">*</span></label>
+                        <input asp-for="PONumber" class="form-control caps-input" autocomplete="off" />
+                        <span asp-validation-for="PONumber" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-3 field">
+                        <label>Style <span class="req">*</span></label>
+                        <select id="styleSelect" class="form-select">
+                            <option value="">Choose a style...</option>
+                        </select>
+                        <input type="hidden" asp-for="StyleId" id="styleIdInput" />
+                        <span asp-validation-for="StyleId" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-3 field">
+                        <label>Colour</label>
+                        <select id="colorSelect" class="form-select">
+                            <option value="">Choose a colour...</option>
+                        </select>
+                        <input type="hidden" asp-for="StyleColorId" id="styleColorIdInput" />
+                    </div>
+                    <div class="col-md-3 field">
+                        <label asp-for="Tolerance">Tolerance %</label>
+                        <input asp-for="Tolerance" id="toleranceInput" type="number" step="0.01" class="form-control" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="form-section-title"><span class="step">2</span> Quantity for each size</div>
+                <span asp-validation-for="Sizes" class="text-danger small d-block mb-2"></span>
+                <div class="data-card" style="box-shadow:none;">
+                    <table class="data-table" id="sizeRows">
+                        <thead><tr><th>Size</th><th style="width:30%">Qty</th><th style="width:30%">Final qty (with tolerance)</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="mt-3 fw-bold">Total quantity: <span id="totalQtyText">0</span></div>
+                <input type="hidden" id="totalQty" />
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save purchase order</button>
+            <a asp-action="Index" class="btn btn-outline-secondary js-cancel">Cancel</a>
+            <span class="spacer"></span>
+            <span class="note"><span style="color:#e11d48">*</span> required</span>
+        </div>
+    </form>
+</div>
+
+<script>
+    (function () {
+        var styleOptions = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.StyleOptions));
+        var existingSizes = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Sizes));
+        var initialStyleId = @(Model.StyleId);
+        var initialColorId = @(Model.StyleColorId ?? 0);
+
+        var styleSelect = document.getElementById("styleSelect");
+        var colorSelect = document.getElementById("colorSelect");
+        var styleIdInput = document.getElementById("styleIdInput");
+        var styleColorIdInput = document.getElementById("styleColorIdInput");
+        var toleranceInput = document.getElementById("toleranceInput");
+        var sizeTbody = document.querySelector("#sizeRows tbody");
+
+        styleOptions.forEach(function (s) {
+            var opt = document.createElement("option");
+            opt.value = s.StyleId;
+            opt.textContent = s.StyleCode;
+            styleSelect.appendChild(opt);
+        });
+
+        function calcFinal(qty) {
+            var tol = parseFloat(toleranceInput.value) || 0;
+            return Math.round(qty + qty * tol / 100);
+        }
+
+        function recalcTotals() {
+            var total = 0;
+            sizeTbody.querySelectorAll("tr").forEach(function (tr) {
+                var qty = parseInt(tr.querySelector(".qty-input").value, 10) || 0;
+                var final = calcFinal(qty);
+                tr.querySelector(".final-qty").textContent = final;
+                total += final;
+            });
+            document.getElementById("totalQty").value = total;
+            document.getElementById("totalQtyText").textContent = total;
+        }
+
+        function renderSizeRows(sizes, prefill) {
+            sizeTbody.innerHTML = "";
+            sizes.forEach(function (sizeCode, idx) {
+                var pre = prefill.find(function (p) { return p.SizeCode === sizeCode; });
+                var tr = document.createElement("tr");
+
+                var sizeTd = document.createElement("td");
+                sizeTd.textContent = sizeCode;
+                var hiddenSize = document.createElement("input");
+                hiddenSize.type = "hidden";
+                hiddenSize.name = "Sizes[" + idx + "].SizeCode";
+                hiddenSize.value = sizeCode;
+                sizeTd.appendChild(hiddenSize);
+
+                var qtyTd = document.createElement("td");
+                var qtyInput = document.createElement("input");
+                qtyInput.type = "number";
+                qtyInput.min = "0";
+                qtyInput.className = "form-control qty-input";
+                qtyInput.name = "Sizes[" + idx + "].Qty";
+                qtyInput.value = pre ? pre.Qty : 0;
+                qtyInput.addEventListener("input", recalcTotals);
+                qtyTd.appendChild(qtyInput);
+
+                var finalTd = document.createElement("td");
+                finalTd.className = "final-qty";
+
+                tr.appendChild(sizeTd);
+                tr.appendChild(qtyTd);
+                tr.appendChild(finalTd);
+                sizeTbody.appendChild(tr);
+            });
+            recalcTotals();
+        }
+
+        function populateColors(styleId, selectedColorId) {
+            colorSelect.innerHTML = '<option value="">Choose a colour...</option>';
+            var style = styleOptions.find(function (s) { return s.StyleId == styleId; });
+            if (!style) { renderSizeRows([], []); return; }
+            style.Colors.forEach(function (c) {
+                var opt = document.createElement("option");
+                opt.value = c.StyleColorId;
+                opt.textContent = c.ColorCode;
+                if (selectedColorId && c.StyleColorId == selectedColorId) opt.selected = true;
+                colorSelect.appendChild(opt);
+            });
+            var color = style.Colors.find(function (c) { return c.StyleColorId == selectedColorId; }) || style.Colors[0];
+            if (color) {
+                colorSelect.value = color.StyleColorId;
+                styleColorIdInput.value = color.StyleColorId;
+                renderSizeRows(color.Sizes, existingSizes);
+            }
+        }
+
+        styleSelect.addEventListener("change", function () {
+            styleIdInput.value = styleSelect.value;
+            populateColors(styleSelect.value, null);
+        });
+        colorSelect.addEventListener("change", function () {
+            styleColorIdInput.value = colorSelect.value;
+            var style = styleOptions.find(function (s) { return s.StyleId == styleSelect.value; });
+            var color = style && style.Colors.find(function (c) { return c.StyleColorId == colorSelect.value; });
+            renderSizeRows(color ? color.Sizes : [], existingSizes);
+        });
+        toleranceInput.addEventListener("input", recalcTotals);
+
+        if (initialStyleId) {
+            styleSelect.value = initialStyleId;
+            populateColors(initialStyleId, initialColorId);
+        }
+    })();
+</script>

@@ -1,0 +1,105 @@
+@{
+    Layout = null;
+    var factoryId = ViewData["FactoryId"] as int?;
+    var seconds = (int)ViewData["Seconds"]!;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Wall Dashboard - PTS</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link rel="stylesheet" href="~/css/wall.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="bg-grid"></div>
+    <div class="bg-glow g1"></div>
+    <div class="bg-glow g2"></div>
+
+    <div id="intro" aria-label="Welcome">
+        <div class="in-bg"></div>
+        <div class="in-particles" id="inParticles"></div>
+
+        <svg class="in-stitch" viewBox="0 0 1600 200" preserveAspectRatio="none" aria-hidden="true">
+            <path class="st1" d="M0 120 C 250 20, 450 200, 800 110 S 1350 30, 1600 100" />
+            <path class="st2" d="M0 150 C 300 60, 520 220, 860 140 S 1380 70, 1600 140" />
+        </svg>
+
+        <div class="in-center">
+            <div class="in-logo">
+                <i class="orbit o1"></i><i class="orbit o2"></i><i class="orbit o3"></i>
+                <img class="in-img" src="~/images/concord-logo.png" alt="Concord" />
+            </div>
+            <div class="in-hello"><span style="--i:0">W</span><span style="--i:1">E</span><span style="--i:2">L</span><span style="--i:3">C</span><span style="--i:4">O</span><span style="--i:5">M</span><span style="--i:6">E</span></div>
+            <div class="in-title">PRODUCTION TRACKING</div>
+            <div class="in-line"></div>
+            <div class="in-powered"><small>Powered by</small><b>CONCORD IT</b></div>
+            <div class="in-icons">
+                <span style="--d:1.2s"><i class="fa-solid fa-shirt"></i></span>
+                <span style="--d:1.4s"><i class="fa-solid fa-scissors"></i></span>
+                <span style="--d:1.6s"><i class="fa-solid fa-industry"></i></span>
+                <span style="--d:1.8s"><i class="fa-solid fa-gauge-high"></i></span>
+                <span style="--d:2.0s"><i class="fa-solid fa-chart-line"></i></span>
+                <span style="--d:2.2s"><i class="fa-solid fa-trophy"></i></span>
+            </div>
+        </div>
+
+        <div class="in-belt" aria-hidden="true"><div class="in-belt-track" id="inBelt"></div></div>
+        <div class="in-load"><div class="in-bar"><i></i></div><span id="inStatus">Loading live production data...</span></div>
+        <div class="in-skip">Press any key or click to skip</div>
+    </div>
+
+    <svg class="skyline" viewBox="0 0 1600 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <g fill="rgba(120,150,255,.10)">
+            <rect x="40" y="110" width="180" height="110"/><rect x="60" y="80" width="26" height="30"/><rect x="120" y="60" width="26" height="50"/>
+            <polygon points="240,220 240,100 300,70 300,100 360,70 360,100 420,70 420,220"/>
+            <rect x="460" y="90" width="240" height="130"/><rect x="480" y="40" width="30" height="50"/><rect x="560" y="55" width="30" height="35"/>
+            <polygon points="740,220 740,110 800,80 800,110 860,80 860,110 920,80 920,220"/>
+            <rect x="960" y="100" width="200" height="120"/><rect x="990" y="50" width="28" height="50"/>
+            <polygon points="1200,220 1200,110 1260,80 1260,110 1320,80 1320,110 1380,80 1380,220"/>
+            <rect x="1420" y="95" width="140" height="125"/><rect x="1450" y="55" width="26" height="40"/>
+        </g>
+        <g class="smoke" fill="rgba(200,215,255,.22)">
+            <circle cx="73" cy="70" r="9"/><circle cx="133" cy="50" r="9"/><circle cx="495" cy="30" r="10"/><circle cx="575" cy="45" r="9"/><circle cx="1004" cy="40" r="10"/><circle cx="1463" cy="45" r="9"/>
+        </g>
+    </svg>
+    <div id="canvas">
+    <div class="confetti" id="confetti"></div>
+
+    <header class="top">
+        <div class="brand"><img class="brand-img" src="~/images/concord-logo.png" alt="Concord" /><div><b>Production Tracking System</b></div></div>
+        <div class="verdict" id="verdict"></div>
+        <div class="clock"><span class="live"><i></i> LIVE</span><b id="clock">--:--</b><small id="dateText"></small></div>
+    </header>
+
+    <main class="stage" id="stage"></main>
+
+    <div class="ticker"><span class="tk-tag"><i class="fa-solid fa-bullhorn"></i> LIVE</span><div class="tk-view"><div class="tk-track" id="ticker"></div></div></div>
+
+    <footer class="bottom">
+        <div class="dots" id="dots"></div>
+        <div class="progress"><i id="bar"></i></div>
+        <div class="ctrls">
+            <select id="factorySel" title="Factory"></select>
+            <span class="dsel" title="Pick a day, then press Show">
+                <input type="date" id="dFrom" value="@(ViewData["From"] ?? ViewData["Date"])" />
+                <button id="dGo" type="button">Show</button>
+                <button id="dToday" type="button" title="Back to live today">Today</button>
+            </span>
+            <button id="prev" title="Previous (Left arrow)"><i class="fa-solid fa-chevron-left"></i></button>
+            <button id="play" title="Pause / play (Space)"><i class="fa-solid fa-pause"></i></button>
+            <button id="next" title="Next (Right arrow)"><i class="fa-solid fa-chevron-right"></i></button>
+            <button id="full" title="Full screen (F)"><i class="fa-solid fa-expand"></i></button>
+            <a href="/" title="Back to the system"><i class="fa-solid fa-house"></i></a>
+        </div>
+    </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+        window.WALL = { factoryId: @(factoryId.HasValue ? factoryId.Value.ToString() : "null"), seconds: @seconds, dataUrl: "@Url.Action("Data", "Wall")", from: "@(ViewData["From"] ?? ViewData["Date"])", to: "@ViewData["To"]" };
+    </script>
+    <script src="~/js/wall.js" asp-append-version="true"></script>
+</body>
+</html>

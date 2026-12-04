@@ -1,0 +1,103 @@
+﻿@model ManufacturingOrderEntryViewModel
+
+<div class="form-shell" style="max-width:720px;">
+    <div class="form-head">
+        <div class="fh-icon"><i class="fa-solid fa-gauge-high"></i></div>
+        <div>
+            <h2>Line details</h2>
+            <p>@ViewData["Heading"]</p>
+        </div>
+        <button type="button" class="modal-x" data-bs-dismiss="modal" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <form method="post" asp-action="LineDetails" asp-controller="Production" class="js-once" novalidate>
+        <div class="form-body">
+            <input type="hidden" asp-for="ManufacturingOrderId" />
+            <input type="hidden" asp-for="FactoryId" />
+            <input type="hidden" asp-for="LineNo" />
+            <input type="hidden" asp-for="StyleId" />
+            <input type="hidden" asp-for="Forecast" />
+            <input type="hidden" name="Date" value="@Model.Date.ToString("yyyy-MM-dd")" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+
+            <div class="form-section">
+                <div class="form-section-title"><span class="step">1</span> SMV</div>
+                <div class="row">
+                    <div class="col-3 field">
+                        <label asp-for="SewingQty">Sewing SMV</label>
+                        <input asp-for="SewingQty" type="number" step="0.01" min="0" class="form-control fc-qty smv-in" />
+                        <span asp-validation-for="SewingQty" class="text-danger small"></span>
+                    </div>
+                    <div class="col-3 field">
+                        <label asp-for="HelperQty">Helper SMV</label>
+                        <input asp-for="HelperQty" type="number" step="0.01" min="0" class="form-control fc-qty smv-in" />
+                        <span asp-validation-for="HelperQty" class="text-danger small"></span>
+                    </div>
+                    <div class="col-3 field">
+                        <label asp-for="HeatQty">Other SMV</label>
+                        <input asp-for="HeatQty" type="number" step="0.01" min="0" class="form-control fc-qty smv-in" />
+                        <span asp-validation-for="HeatQty" class="text-danger small"></span>
+                    </div>
+                    <div class="col-3 field">
+                        <label>Total SMV</label>
+                        <input type="text" id="totalSmv" class="form-control" readonly tabindex="-1" />
+                        <span class="hint">Sewing + Helper + Other</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="form-section-title"><span class="step">2</span> Present today</div>
+                <div class="row">
+                    <div class="col-6 field">
+                        <label asp-for="MOQty">Present MO</label>
+                        <input asp-for="MOQty" type="number" step="0.01" min="0" class="form-control fc-qty" />
+                        <span asp-validation-for="MOQty" class="text-danger small"></span>
+                    </div>
+                    <div class="col-6 field">
+                        <label asp-for="PresentHelper">Present helper</label>
+                        <input asp-for="PresentHelper" type="number" step="0.01" min="0" class="form-control fc-qty" />
+                        <span asp-validation-for="PresentHelper" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="form-section-title"><span class="step">3</span> Layout</div>
+                <div class="row">
+                    <div class="col-6 field">
+                        <label asp-for="LayMO">Layout MO</label>
+                        <input asp-for="LayMO" type="number" step="0.01" min="0" class="form-control fc-qty" />
+                        <span asp-validation-for="LayMO" class="text-danger small"></span>
+                    </div>
+                    <div class="col-6 field">
+                        <label asp-for="LayHelper">Layout helper</label>
+                        <input asp-for="LayHelper" type="number" step="0.01" min="0" class="form-control fc-qty" />
+                        <span asp-validation-for="LayHelper" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save line details</button>
+            <a asp-controller="Production" asp-action="Index" class="btn btn-outline-secondary js-cancel">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<script>
+    (function () {
+        var ins = document.querySelectorAll(".smv-in"), total = document.getElementById("totalSmv");
+        function sum() {
+            var s = 0;
+            ins.forEach(function (i) { s += parseFloat(i.value) || 0; });
+            total.value = (Math.round(s * 100) / 100).toString();
+        }
+        ins.forEach(function (i) { i.addEventListener("input", sum); });
+        document.querySelectorAll(".form-shell .fc-qty").forEach(function (i) {
+            i.addEventListener("focus", function () { if (i.select) i.select(); });
+        });
+        sum();
+    })();
+</script>

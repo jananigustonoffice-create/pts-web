@@ -1,0 +1,584 @@
+@model PTS.Web.ViewModels.EditUserViewModel
+@{
+    ViewData["Title"] = "Edit User";
+}
+
+<style>
+    /* ==========================================
+           MAIN CONTAINER
+        ========================================== */
+    .edit-user-container {
+        max-width: 520px;
+        margin: 0 auto;
+        padding: 10px 0;
+    }
+
+    .edit-user-card {
+        background: #ffffff;
+        border-radius: 16px;
+        box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
+        padding: 32px 36px 28px;
+        transition: box-shadow 0.3s ease;
+    }
+
+        .edit-user-card:hover {
+            box-shadow: 0 8px 40px rgba(0, 0, 0, 0.12);
+        }
+
+    /* ==========================================
+           HEADER
+        ========================================== */
+    .edit-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 28px;
+        padding-bottom: 16px;
+        border-bottom: 2px solid #eff3f3;
+    }
+
+        .edit-header .icon-circle {
+            width: 44px;
+            height: 44px;
+            background: linear-gradient(135deg, var(--brand-600), var(--brand-400));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-size: 20px;
+            flex-shrink: 0;
+        }
+
+        .edit-header h3 {
+            font-size: 20px;
+            font-weight: 600;
+            color: #1a1a2e;
+            margin: 0;
+        }
+
+        .edit-header .subtitle {
+            font-size: 13px;
+            color: #6b7280;
+            margin: 2px 0 0 0;
+        }
+
+    /* ==========================================
+           FORM ELEMENTS
+        ========================================== */
+    .form-group {
+        margin-bottom: 20px;
+    }
+
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            color: #374151;
+            margin-bottom: 5px;
+            letter-spacing: 0.3px;
+        }
+
+            .form-group label .optional-tag {
+                font-weight: 400;
+                color: #9ca3af;
+                font-size: 12px;
+                margin-left: 4px;
+            }
+
+    .form-control {
+        width: 100%;
+        padding: 10px 14px;
+        font-size: 14px;
+        color: #1f2937;
+        background: #f9fafb;
+        border: 1.5px solid #e5e7eb;
+        border-radius: 10px;
+        transition: all 0.25s ease;
+        font-family: inherit;
+        box-sizing: border-box;
+    }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--brand-600);
+            box-shadow: 0 0 0 4px rgba(var(--brand-rgb), 0.10);
+            background: #ffffff;
+        }
+
+        .form-control::placeholder {
+            color: #9ca3af;
+            font-size: 13px;
+        }
+
+        .form-control.input-error {
+            border-color: #ef4444;
+            background: #fef2f2;
+        }
+
+            .form-control.input-error:focus {
+                box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.10);
+            }
+
+    /* ==========================================
+           SELECT DROPDOWN
+        ========================================== */
+    .form-select {
+        width: 100%;
+        padding: 10px 14px;
+        font-size: 14px;
+        color: #1f2937;
+        background: #f9fafb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7280' d='M6 8L1 3h10z'/%3E%3C/svg%3E") no-repeat right 14px center;
+        background-size: 12px;
+        border: 1.5px solid #e5e7eb;
+        border-radius: 10px;
+        appearance: none;
+        transition: all 0.25s ease;
+        cursor: pointer;
+    }
+
+        .form-select:focus {
+            outline: none;
+            border-color: var(--brand-600);
+            box-shadow: 0 0 0 4px rgba(var(--brand-rgb), 0.10);
+            background-color: #ffffff;
+        }
+
+        .form-select option {
+            padding: 8px;
+        }
+
+    /* ==========================================
+           PASSWORD SECTION DIVIDER
+        ========================================== */
+    .password-divider {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin: 20px 0 18px;
+    }
+
+        .password-divider .line {
+            flex: 1;
+            height: 1.5px;
+            background: #e5e7eb;
+        }
+
+        .password-divider .label {
+            font-size: 12px;
+            font-weight: 500;
+            color: #9ca3af;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            white-space: nowrap;
+        }
+
+    /* ==========================================
+           PASSWORD INPUT GROUP
+        ========================================== */
+    .input-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+        .input-group .form-control {
+            flex: 1;
+        }
+
+        .input-group .btn-toggle {
+            padding: 10px 12px;
+            background: #f9fafb;
+            border: 1.5px solid #e5e7eb;
+            border-radius: 10px;
+            color: #6b7280;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+            .input-group .btn-toggle:hover {
+                background: #f3f4f6;
+                border-color: #d1d5db;
+                color: #374151;
+            }
+
+            .input-group .btn-toggle:active {
+                transform: scale(0.95);
+            }
+
+    /* ==========================================
+           HELP TEXT
+        ========================================== */
+    .help-text {
+        display: block;
+        font-size: 12px;
+        color: #9ca3af;
+        margin-top: 4px;
+    }
+
+    /* ==========================================
+           VALIDATION ERRORS
+        ========================================== */
+    .field-error {
+        display: block;
+        font-size: 12px;
+        color: #ef4444;
+        margin-top: 4px;
+    }
+
+    .alert-danger {
+        background: #fef2f2;
+        border: 1px solid #fca5a5;
+        color: #991b1b;
+        padding: 12px 16px;
+        border-radius: 10px;
+        font-size: 13px;
+        margin-bottom: 20px;
+    }
+
+        .alert-danger ul {
+            margin: 4px 0 0 0;
+            padding-left: 20px;
+        }
+
+    /* ==========================================
+           BUTTONS
+        ========================================== */
+    .btn-group-actions {
+        display: flex;
+        gap: 12px;
+        margin-top: 24px;
+        padding-top: 20px;
+        border-top: 1.5px solid #eff3f3;
+    }
+
+    .btn {
+        padding: 10px 24px;
+        font-size: 14px;
+        font-weight: 500;
+        border: none;
+        border-radius: 10px;
+        cursor: pointer;
+        transition: all 0.25s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        text-decoration: none;
+        font-family: inherit;
+    }
+
+    .btn-primary {
+        background: linear-gradient(135deg, var(--brand-600), var(--brand-400));
+        color: #ffffff;
+        flex: 1;
+        justify-content: center;
+    }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 16px rgba(var(--brand-rgb), 0.35);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+    .btn-secondary {
+        background: #f3f4f6;
+        color: #4b5563;
+        flex: 1;
+        justify-content: center;
+    }
+
+        .btn-secondary:hover {
+            background: #e5e7eb;
+        }
+
+    .btn-outline {
+        background: transparent;
+        color: #6b7280;
+        border: 1.5px solid #e5e7eb;
+    }
+
+        .btn-outline:hover {
+            background: #f9fafb;
+            border-color: #d1d5db;
+        }
+
+    .btn-danger-outline {
+        background: transparent;
+        color: #ef4444;
+        border: 1.5px solid #fca5a5;
+        padding: 10px 18px;
+    }
+
+        .btn-danger-outline:hover {
+            background: #fef2f2;
+            border-color: #ef4444;
+        }
+
+    .btn .icon {
+        font-size: 16px;
+    }
+
+    /* ==========================================
+           RESPONSIVE
+        ========================================== */
+    @@media (max-width: 480px) {
+        .edit-user-card {
+            padding: 24px 18px 20px;
+            border-radius: 12px;
+        }
+
+        .edit-header {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 8px;
+        }
+
+            .edit-header .icon-circle {
+                width: 38px;
+                height: 38px;
+                font-size: 17px;
+            }
+
+        .btn-group-actions {
+            flex-direction: column;
+        }
+
+        .btn {
+            padding: 12px;
+            justify-content: center;
+        }
+
+        .input-group {
+            flex-wrap: wrap;
+        }
+    }
+
+    @@media (max-width: 380px) {
+        .edit-user-card {
+            padding: 16px 12px 16px;
+        }
+
+        .edit-header h3 {
+            font-size: 17px;
+        }
+
+        .form-control {
+            font-size: 13px;
+            padding: 8px 12px;
+        }
+    }
+
+    /* ==========================================
+           ANIMATIONS
+        ========================================== */
+    @@keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .edit-user-container {
+        animation: fadeIn 0.4s ease;
+    }
+
+    .form-group {
+        animation: fadeIn 0.4s ease forwards;
+        opacity: 0;
+    }
+
+        .form-group:nth-child(1) {
+            animation-delay: 0.05s;
+        }
+
+        .form-group:nth-child(2) {
+            animation-delay: 0.10s;
+        }
+
+        .form-group:nth-child(3) {
+            animation-delay: 0.15s;
+        }
+
+        .form-group:nth-child(4) {
+            animation-delay: 0.20s;
+        }
+
+        .form-group:nth-child(5) {
+            animation-delay: 0.25s;
+        }
+
+        .form-group:nth-child(6) {
+            animation-delay: 0.30s;
+        }
+</style>
+
+<!-- ==========================================
+     MAIN CONTENT
+========================================== -->
+<div class="edit-user-container">
+    <div class="edit-user-card">
+
+        <!-- Header -->
+        <div class="edit-header">
+            <div class="icon-circle">
+                <i class="fas fa-user-edit"></i>
+            </div>
+            <div>
+                <h3>Edit User</h3>
+                <p class="subtitle">Update user information and manage access</p>
+            </div>
+        </div>
+
+        <!-- Form -->
+        <form asp-action="Edit" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="Id" />
+
+            <!-- Validation Summary -->
+            <div asp-validation-summary="ModelOnly" class="alert-danger" style="display:@(ViewData.ModelState.IsValid ? "none" : "block")">
+            </div>
+
+            <!-- Display Name -->
+            <div class="form-group">
+                <label asp-for="DisplayName">Display Name</label>
+                <input asp-for="DisplayName" class="form-control" placeholder="Enter full name" />
+                <span asp-validation-for="DisplayName" class="field-error"></span>
+            </div>
+
+            <!-- Email -->
+            <div class="form-group">
+                <label asp-for="Email">Email Address</label>
+                <input asp-for="Email" class="form-control" type="email" placeholder="Enter email address" />
+                <span asp-validation-for="Email" class="field-error"></span>
+            </div>
+
+            <!-- Role -->
+            <div class="form-group">
+                <label asp-for="SelectedRole">Role</label>
+                <select asp-for="SelectedRole" class="form-select"
+                        asp-items="@(Model.AvailableRoles.Select(r => new SelectListItem(PTS.Web.Models.Roles.Display(r), r, r == Model.SelectedRole)))">
+                    <option value="">Select a role</option>
+                </select>
+                <span asp-validation-for="SelectedRole" class="field-error"></span>
+            </div>
+
+            <!-- Department -->
+            <div class="form-group">
+                <label asp-for="DepartmentId">Department</label>
+                <select asp-for="DepartmentId" class="form-select" asp-items="Model.DepartmentItems">
+                    <option value="">No department</option>
+                </select>
+            </div>
+
+            <!-- Factory -->
+            <div class="form-group">
+                <label asp-for="FactoryId">Factory</label>
+                <select asp-for="FactoryId" class="form-select" asp-items="Model.FactoryItems">
+                    <option value="">Not tied to one factory</option>
+                </select>
+            </div>
+
+            <!-- Password Divider -->
+            <div class="password-divider">
+                <span class="line"></span>
+                <span class="label">
+                    <i class="fas fa-key" style="margin-right:4px;"></i> Password Settings
+                </span>
+                <span class="line"></span>
+            </div>
+
+            <!-- New Password -->
+            <div class="form-group">
+                <label asp-for="NewPassword">
+                    New Password
+                    <span class="optional-tag">(optional)</span>
+                </label>
+                <div class="input-group">
+                    <input asp-for="NewPassword" class="form-control" type="password"
+                           id="newPassword" placeholder="Enter new password" />
+                    <button type="button" class="btn-toggle" onclick="togglePassword('newPassword', 'eyeNew')" title="Show/Hide Password">
+                        <i class="fas fa-eye" id="eyeNew"></i>
+                    </button>
+                </div>
+                <span class="help-text">
+                    <i class="fas fa-info-circle" style="font-size:11px;"></i>
+                    Leave blank to keep current password
+                </span>
+                <span asp-validation-for="NewPassword" class="field-error"></span>
+            </div>
+
+            <!-- Confirm Password -->
+            <div class="form-group">
+                <label asp-for="ConfirmPassword">Confirm Password</label>
+                <div class="input-group">
+                    <input asp-for="ConfirmPassword" class="form-control" type="password"
+                           id="confirmPassword" placeholder="Re-enter new password" />
+                    <button type="button" class="btn-toggle" onclick="togglePassword('confirmPassword', 'eyeConfirm')" title="Show/Hide Password">
+                        <i class="fas fa-eye" id="eyeConfirm"></i>
+                    </button>
+                </div>
+                <span asp-validation-for="ConfirmPassword" class="field-error"></span>
+            </div>
+
+            <!-- Buttons -->
+            <div class="btn-group-actions">
+                <a asp-action="Index" class="btn btn-secondary">
+                    <i class="fas fa-arrow-left icon"></i> Cancel
+                </a>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-save icon"></i> Save Changes
+                </button>
+            </div>
+
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        // Toggle password visibility
+        function togglePassword(inputId, eyeId) {
+            const input = document.getElementById(inputId);
+            const eye = document.getElementById(eyeId);
+
+            if (input.type === 'password') {
+                input.type = 'text';
+                eye.className = 'fas fa-eye-slash';
+                eye.style.color = 'var(--brand-600)';
+            } else {
+                input.type = 'password';
+                eye.className = 'fas fa-eye';
+                eye.style.color = '';
+            }
+        }
+
+        // Auto dismiss alerts after 5 seconds
+        document.addEventListener('DOMContentLoaded', function() {
+            const alerts = document.querySelectorAll('.alert-danger, .alert-success');
+            alerts.forEach(function(el) {
+                setTimeout(function() {
+                    el.style.transition = 'opacity 0.5s ease';
+                    el.style.opacity = '0';
+                    setTimeout(function() {
+                        if (el.parentNode) el.remove();
+                    }, 500);
+                }, 5000);
+            });
+        });
+    </script>
+}

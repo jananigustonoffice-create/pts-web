@@ -1,0 +1,30 @@
+@model PTS.Web.Controllers.DepartmentFormViewModel
+@{
+    var editing = Model.DepartmentId != 0;
+    ViewData["Title"] = editing ? "Edit department" : "New department";
+}
+<div class="card-panel" style="max-width:480px;">
+    <form method="post" asp-action="@(editing ? "Edit" : "Create")">
+        <input type="hidden" asp-for="DepartmentId" />
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+        <div class="mb-3">
+            <label asp-for="DepartmentCode" class="form-label">Department code</label>
+            <input asp-for="DepartmentCode" class="form-control" maxlength="10" placeholder="e.g. IE" />
+            <span asp-validation-for="DepartmentCode" class="text-danger small"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="DepartmentName" class="form-label">Department name</label>
+            <input asp-for="DepartmentName" class="form-control" placeholder="e.g. INDUSTRIAL ENGINEERING" />
+            <span asp-validation-for="DepartmentName" class="text-danger small"></span>
+        </div>
+        <div class="form-check mb-3">
+            <input asp-for="IsActive" class="form-check-input" />
+            <label asp-for="IsActive" class="form-check-label">Active (can be chosen for new users)</label>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

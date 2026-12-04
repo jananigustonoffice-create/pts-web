@@ -1,0 +1,143 @@
+@model HourlyEntryViewModel
+@{
+    var hasReasons = Model.ReasonOptions.Any();
+}
+
+<div class="form-shell" style="max-width:480px;">
+    <div class="form-head">
+        <div class="fh-icon"><i class="fa-solid fa-clock"></i></div>
+        <div>
+            <h2>Hour <span id="hourTitle">@Model.Hour</span></h2>
+            <p>@Model.Heading</p>
+        </div>
+        <button type="button" class="modal-x" data-bs-dismiss="modal" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <form method="post" id="hourForm" asp-action="Hour" asp-controller="Production" class="js-once" novalidate>
+        <div class="form-body">
+            <input type="hidden" asp-for="FactoryId" />
+            <input type="hidden" asp-for="LineNo" />
+            <input type="hidden" asp-for="StyleId" />
+            <input type="hidden" asp-for="HourlyProductionId" />
+            <input type="hidden" asp-for="Hour" id="hourValue" />
+            <input type="hidden" name="RecordedDate" value="@Model.RecordedDate.ToString("yyyy-MM-dd")" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+
+            @if (Model.ExpectedQty > 0)
+            {
+                <div class="prod-target"><i class="fa-solid fa-bullseye"></i><span>Target for this hour</span><b>@Model.ExpectedQty.ToString("N0")</b><em>pieces</em></div>
+            }
+
+            @if (Model.PurchaseOrderOptions.Count > 1)
+            {
+                <div class="field mt-3">
+                    <label>Purchase order <span class="req">*</span></label>
+                    <select asp-for="PurchaseOrderId" class="form-select" id="poSelect">
+                        @foreach (var po in Model.PurchaseOrderOptions)
+                        {
+                            <option value="@po.PurchaseOrderId">@po.PONumber</option>
+                        }
+                    </select>
+                </div>
+            }
+            else
+            {
+                <input type="hidden" asp-for="PurchaseOrderId" id="poSelect" />
+            }
+
+            <div class="row mt-3">
+                <div class="col-6 field">
+                    <label asp-for="LineIn">Line-out <span class="req">*</span></label>
+                    <input asp-for="LineIn" type="number" min="0" class="form-control fc-qty" id="lineInInput" autofocus />
+                </div>
+                <div class="col-6 field">
+                    <label asp-for="QCOut">QC-out <span class="req">*</span></label>
+                    <input asp-for="QCOut" type="number" min="0" class="form-control fc-qty" id="qcInput" />
+                </div>
+            </div>
+
+            <div id="reasonBox" style="display:none;">
+                <div class="rc-over mb-3"><i class="fa-solid fa-triangle-exclamation"></i> QC-out is below the target. Please choose why.</div>
+                @if (hasReasons)
+                {
+                    <div class="field">
+                        <label>Reason <span class="req">*</span></label>
+                        <select asp-for="ReasonCode" class="form-select" id="reasonSelect">
+                            <option value="">Choose a reason...</option>
+                            @foreach (var g in Model.ReasonOptions.GroupBy(r => r.Department).OrderBy(g => g.Key))
+                            {
+                                <optgroup label="@g.Key">
+                                    @foreach (var r in g.OrderBy(x => x.Reason))
+                                    {
+                                        <option value="@r.ReasonCode">@r.Reason</option>
+                                    }
+                                </optgroup>
+                            }
+                        </select>
+                    </div>
+                }
+                else
+                {
+                    <div class="line-hint"><i class="fa-solid fa-circle-info mt-1"></i><span>There are no reasons in the <a asp-controller="Reason" asp-action="Index">Reasons master</a> yet. Type the reason below, and ask your supervisor to add the usual reasons to the master.</span></div>
+                }
+                <div class="field">
+                    <label asp-for="CustomReason">@(hasReasons ? "Note (optional)" : "Reason") </label>
+                    <input asp-for="CustomReason" class="form-control" autocomplete="off" id="noteInput" />
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+            <a asp-controller="Production" asp-action="Index" class="btn btn-outline-secondary js-cancel">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<script>
+    (function () {
+        var expected = @Model.ExpectedQty.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var hasReasons = @(hasReasons ? "true" : "false");
+        var form = document.getElementById("hourForm");
+        var qc = document.getElementById("qcInput");
+        var lineIn = document.getElementById("lineInInput");
+        var reasonBox = document.getElementById("reasonBox");
+        var reasonSel = document.getElementById("reasonSelect");
+        var note = document.getElementById("noteInput");
+        var poSel = document.getElementById("poSelect");
+        var hidId = form.querySelector("input[name=HourlyProductionId]");
+
+        function isLow() { return expected > 0 && (parseInt(qc.value, 10) || 0) < expected * 0.9; }
+        function reasonCheck() { reasonBox.style.display = isLow() ? "block" : "none"; }
+        qc.addEventListener("input", reasonCheck);
+
+        // the same PO again for this hour: show what was entered before, so it is changed and not doubled
+        if (poSel && poSel.tagName === "SELECT") {
+            poSel.addEventListener("change", function () {
+                var url = "/HourlyProduction/Context?factoryId=" + form.querySelector("input[name=FactoryId]").value +
+                    "&lineNo=" + encodeURIComponent(form.querySelector("input[name=LineNo]").value) +
+                    "&hour=" + document.getElementById("hourValue").value + "&purchaseOrderId=" + poSel.value +
+                    "&date=" + form.querySelector("input[name=RecordedDate]").value;
+                fetch(url, { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (c) {
+                    hidId.value = c.exists ? c.hourlyProductionId : 0;
+                    lineIn.value = c.exists ? c.lineIn : 0;
+                    qc.value = c.exists ? c.qcOut : 0;
+                    reasonCheck();
+                });
+            });
+        }
+
+        // QC-out below target and no reason chosen: stop here with a clear message
+        form.addEventListener("submit", function (e) {
+            if (!isLow()) return;
+            var missing = hasReasons ? !reasonSel.value : !(note.value || "").trim();
+            if (!missing) return;
+            e.preventDefault();
+            if (window.ptsToast) window.ptsToast("error", "QC-out is below the target. Please choose a reason.");
+            (hasReasons ? reasonSel : note).focus();
+        });
+
+        [lineIn, qc].forEach(function (i) { i.addEventListener("focus", function () { i.select(); }); });
+        reasonCheck();
+    })();
+</script>

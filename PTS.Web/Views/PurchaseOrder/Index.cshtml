@@ -1,0 +1,182 @@
+@model PTS.Web.ViewModels.PurchaseOrderListViewModel
+@inject Microsoft.Extensions.Caching.Memory.IMemoryCache Cache
+@{
+    ViewData["Title"] = "Purchase Orders";
+
+    var canEdit = (await Access.CanAsync(User, "PurchaseOrder", ScreenRight.Edit));
+    var hasQuery = !string.IsNullOrWhiteSpace(Model.Query);
+    var hasBuyer = !string.IsNullOrWhiteSpace(Model.Buyer);
+
+    PTS.Web.Services.PurchaseOrderImportResult? import = null;
+    if (TempData["ImportResult"] is string importKey)
+    {
+        Cache.TryGetValue("po-import-" + importKey, out object? cached);
+        import = cached as PTS.Web.Services.PurchaseOrderImportResult;
+    }
+
+    // page numbers shown in the pager: first, last and two either side of the current page
+    var pages = Enumerable.Range(1, Model.TotalPages)
+        .Where(n => n == 1 || n == Model.TotalPages || Math.Abs(n - Model.Page) <= 2)
+        .ToList();
+}
+
+<div class="page-toolbar">
+    <form method="get" class="d-flex gap-2">
+        <input type="hidden" name="pageSize" value="@Model.PageSize" />
+        @if (hasBuyer)
+        {
+            <input type="hidden" name="buyer" value="@Model.Buyer" />
+        }
+        <div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input type="text" name="q" value="@Model.Query" class="form-control" placeholder="Search PO number, style or colour..." /></div>
+        <button type="submit" class="btn btn-primary">Search</button>
+        @if (hasQuery)
+        {
+            <a asp-action="Index" asp-route-buyer="@Model.Buyer" class="btn btn-outline-secondary">Clear</a>
+        }
+    </form>
+    @if (canEdit)
+    {
+        <a asp-action="Import" class="btn btn-outline-primary ms-auto" data-form-modal data-modal-size="lg"><i class="fa-solid fa-file-arrow-up"></i> Upload Excel</a>
+        <a asp-action="Create" class="btn btn-primary" data-form-modal data-modal-size="xl"><i class="fa-solid fa-plus"></i> Add PO</a>
+    }
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success">@success</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+@if (import is not null)
+{
+    <section class="import-status" id="importStatus">
+        <header>
+            <h3><i class="fa-solid fa-file-circle-check"></i> Excel upload finished</h3>
+            <button type="button" class="modal-x" onclick="document.getElementById('importStatus').remove()" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+        </header>
+        <div class="is-grid">
+            <div class="is-box ok"><i class="fa-solid fa-circle-check"></i><b>@import.NewOrders</b><span>Inserted</span></div>
+            <div class="is-box skip"><i class="fa-solid fa-circle-minus"></i><b>@import.Skipped</b><span>Skipped - already have</span></div>
+            <div class="is-box err"><i class="fa-solid fa-circle-xmark"></i><b>@import.Errors.Count</b><span>Errors</span></div>
+        </div>
+        @if (import.NewStyles > 0 || import.NewColors > 0)
+        {
+            <p class="is-note"><i class="fa-solid fa-circle-info"></i> Also added automatically: <b>@import.NewStyles</b> new styles and <b>@import.NewColors</b> new colours.</p>
+        }
+        @if (import.Errors.Any())
+        {
+            <details open><summary class="err">Errors (@import.Errors.Count)</summary><ul>@foreach (var e in import.Errors) { <li>@e</li> }</ul></details>
+        }
+        @if (import.SkippedItems.Any())
+        {
+            <details><summary class="skip">Skipped - already in PTS (@import.SkippedItems.Count)</summary><ul>@foreach (var e in import.SkippedItems) { <li>@e</li> }</ul></details>
+        }
+        @if (import.InsertedItems.Any())
+        {
+            <details><summary class="ok">Inserted (@import.InsertedItems.Count)</summary><ul>@foreach (var e in import.InsertedItems) { <li>@e</li> }</ul></details>
+        }
+    </section>
+}
+
+<div class="summary-row">
+    <div class="summary-tile"><div class="st-icon"><i class="fa-solid fa-file-invoice"></i></div><div><div class="st-value">@Model.TotalCount</div><div class="st-label">@(hasQuery ? "Purchase orders found" : "Purchase orders")</div></div></div>
+    <div class="summary-tile green"><div class="st-icon"><i class="fa-solid fa-boxes-stacked"></i></div><div><div class="st-value">@Model.TotalQuantity.ToString("N0")</div><div class="st-label">Total quantity</div></div></div>
+    <div class="summary-tile amber"><div class="st-icon"><i class="fa-solid fa-tag"></i></div><div><div class="st-value">@Model.StyleCount</div><div class="st-label">Styles</div></div></div>
+    <div class="summary-tile teal"><div class="st-icon"><i class="fa-solid fa-users"></i></div><div><div class="st-value">@Model.Tabs.Count</div><div class="st-label">Buyers</div></div></div>
+</div>
+
+<!-- One tab per buyer -->
+<div class="region-tabs buyer-tabs" role="tablist" aria-label="Show purchase orders by buyer">
+    <a asp-action="Index" asp-route-q="@Model.Query" class="rt @(hasBuyer ? "" : "active")" role="tab"><i class="fa-solid fa-layer-group"></i> All buyers <span>@Model.AllCount</span></a>
+    @foreach (var t in Model.Tabs)
+    {
+        var isActive = hasBuyer && string.Equals(Model.Buyer, t.BuyerName, StringComparison.OrdinalIgnoreCase);
+        <a asp-action="Index" asp-route-q="@Model.Query" asp-route-buyer="@t.BuyerName" class="rt @(isActive ? "active" : "")" role="tab"><i class="fa-solid fa-user"></i> @t.BuyerName <span>@t.StyleCount</span></a>
+    }
+</div>
+
+@if (!Model.Items.Any())
+{
+    <div class="data-card">
+        <div class="empty-state"><i class="fa-regular fa-folder-open"></i><strong>No purchase orders found</strong>Try a different search or buyer tab, or add a new purchase order.</div>
+    </div>
+}
+else
+{
+    <div class="data-card" id="itemGrid">
+        <table class="data-table style-table">
+            <thead>
+                <tr>
+                    <th>PO number</th>
+                    <th>Style</th>
+                    <th>Colour</th>
+                    <th class="num">Quantity</th>
+                    <th class="num">Tolerance</th>
+                    @if (canEdit)
+                    {
+                        <th style="width:200px"></th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in Model.Items)
+                {
+                    <tr>
+                        <td><div class="stl-code">@p.PONumber</div></td>
+                        <td>
+                            <div class="fw-semibold">@p.StyleCode</div>
+                            <div class="stl-cust"><i class="fa-solid fa-user"></i> @p.BuyerName</div>
+                        </td>
+                        <td>@(string.IsNullOrEmpty(p.Colour) ? "-" : p.Colour)</td>
+                        <td class="num total">@p.Quantity.ToString("N0")</td>
+                        <td class="num">@p.Tolerance.ToString("0.##")%</td>
+                        @if (canEdit)
+                        {
+                            <td>
+                                <div class="row-actions">
+                                    <a asp-action="Edit" asp-route-id="@p.PurchaseOrderId" class="fc-btn" data-form-modal data-modal-size="xl"><i class="fa-solid fa-pen"></i> Edit</a>
+                                    @if (await Access.CanAsync(User, "PurchaseOrder", ScreenRight.Delete))
+                                    {
+                                        <form asp-action="Delete" asp-route-id="@p.PurchaseOrderId" method="post" onsubmit="return confirm('Delete this purchase order? This cannot be undone.');">
+                                            <button type="submit" class="fc-btn danger"><i class="fa-solid fa-trash-can"></i> Delete</button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="lpager">
+            <div class="lp-info">Showing <b>@Model.FirstItem</b>-<b>@Model.LastItem</b> of <b>@Model.TotalCount</b> purchase orders@(hasBuyer ? " for " + Model.Buyer : "")</div>
+            <nav class="lp-pages" aria-label="Pages">
+                <a class="pg @(Model.Page <= 1 ? "disabled" : "")" asp-action="Index" asp-route-q="@Model.Query" asp-route-buyer="@Model.Buyer" asp-route-pageSize="@Model.PageSize" asp-route-page="@(Model.Page - 1)" aria-label="Previous page"><i class="fa-solid fa-chevron-left"></i></a>
+                @{ var last = 0; }
+                @foreach (var n in pages)
+                {
+                    if (last != 0 && n - last > 1) { <span class="pg gap">...</span> }
+                    <a class="pg @(n == Model.Page ? "active" : "")" asp-action="Index" asp-route-q="@Model.Query" asp-route-buyer="@Model.Buyer" asp-route-pageSize="@Model.PageSize" asp-route-page="@n">@n</a>
+                    last = n;
+                }
+                <a class="pg @(Model.Page >= Model.TotalPages ? "disabled" : "")" asp-action="Index" asp-route-q="@Model.Query" asp-route-buyer="@Model.Buyer" asp-route-pageSize="@Model.PageSize" asp-route-page="@(Model.Page + 1)" aria-label="Next page"><i class="fa-solid fa-chevron-right"></i></a>
+            </nav>
+            <form method="get" class="lp-size">
+                <input type="hidden" name="q" value="@Model.Query" />
+                <input type="hidden" name="buyer" value="@Model.Buyer" />
+                <label>Rows
+                    <select name="pageSize" onchange="this.form.submit()">
+                        @foreach (var s in new[] { 10, 25, 50, 100 })
+                        {
+                            <option value="@s" selected="@(s == Model.PageSize)">@s</option>
+                        }
+                    </select>
+                </label>
+            </form>
+        </div>
+    </div>
+}

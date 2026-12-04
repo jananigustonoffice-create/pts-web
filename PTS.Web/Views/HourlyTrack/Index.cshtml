@@ -1,0 +1,88 @@
+@model List<ManufacturingOrder>
+@{
+    ViewData["Title"] = "Hourly Track";
+
+    var groups = Model
+        .GroupBy(m => m.Factory.FactoryName)
+        .OrderBy(g => g.Key)
+        .ToList();
+
+    string TabId(string name) => "ht-" + new string(name.ToLower().Select(ch => char.IsLetterOrDigit(ch) ? ch : '-').ToArray());
+    var tabs = groups.Select(g => new FactoryTabItem(TabId(g.Key), g.Key, g.Count())).ToList();
+}
+
+<div class="data-toolbar">
+    <form method="get">
+        <div class="date-field">
+            <i class="fa-regular fa-calendar"></i>
+            <input type="date" name="date" value="@ViewData["Date"]" class="form-control" />
+        </div>
+        <button type="submit" class="btn btn-primary">Show</button>
+    </form>
+    @if (User.IsInRole(Roles.Admin) || User.IsInRole(Roles.Supervisor))
+    {
+        <a asp-action="Entry" class="btn btn-primary ms-auto"><i class="fa-solid fa-plus"></i> Input data</a>
+        <a asp-action="ExportExcel" asp-route-date="@ViewData["Date"]" class="btn btn-success"><i class="fa-solid fa-file-excel"></i> Export to Excel</a>
+    }
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success">@success</div>
+}
+
+@if (!groups.Any())
+{
+    <div class="data-card">
+        <div class="empty-state">
+            <i class="fa-regular fa-folder-open"></i>
+            <strong>No hourly tracks for this date</strong>
+            Pick another date, or input new data.
+        </div>
+    </div>
+}
+else
+{
+    <partial name="_FactoryTabNav" model="tabs" />
+
+    <div class="tab-content">
+        @for (var gi = 0; gi < groups.Count; gi++)
+        {
+            var rows = groups[gi].OrderBy(m => m.LineNo).ToList();
+            var totalForecast = rows.Sum(r => r.Forecast);
+            var totalMo = rows.Sum(r => r.MOQty);
+            var totalHelper = rows.Sum(r => r.HelperQty);
+
+            <div class="tab-pane fade @(gi == 0 ? "show active" : "")" id="@tabs[gi].Id" role="tabpanel" aria-labelledby="@tabs[gi].Id-tab">
+
+                <div class="summary-row">
+                    <div class="summary-tile"><div class="st-icon"><i class="fa-solid fa-bullseye"></i></div><div><div class="st-value">@totalForecast.ToString("N0")</div><div class="st-label">Forecast</div></div></div>
+                    <div class="summary-tile green"><div class="st-icon"><i class="fa-solid fa-user-gear"></i></div><div><div class="st-value">@totalMo.ToString("N0")</div><div class="st-label">MO</div></div></div>
+                    <div class="summary-tile amber"><div class="st-icon"><i class="fa-solid fa-hands-holding"></i></div><div><div class="st-value">@totalHelper.ToString("N0")</div><div class="st-label">Helpers</div></div></div>
+                </div>
+
+                <div class="data-card">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Date</th><th>Line</th><th>Style</th><th class="num">Forecast</th><th class="num">SMV</th><th class="num">MO</th><th class="num">Helper</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var m in rows)
+                            {
+                                <tr>
+                                    <td>@m.Date.ToString("dd MMM yyyy")</td>
+                                    <td><span class="pill pill-line">@m.LineNo</span></td>
+                                    <td><span class="pill pill-style">@m.Style.StyleCode</span></td>
+                                    <td class="num total">@m.Forecast.ToString("N0")</td>
+                                    <td class="num">@m.SMV.ToString("0.##")</td>
+                                    <td class="num">@m.MOQty.ToString("0.##")</td>
+                                    <td class="num">@m.HelperQty.ToString("0.##")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+}

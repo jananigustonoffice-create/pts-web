@@ -1,0 +1,71 @@
+@model PTS.Web.ViewModels.UserPermissionsViewModel
+@{
+    ViewData["Title"] = "Screen privileges";
+}
+<div class="card-panel" style="max-width:760px;padding:24px">
+    <h4 class="mb-1">@Model.DisplayName</h4>
+    <p class="text-muted">Role: <b>@PTS.Web.Models.Roles.Display(Model.Role)</b></p>
+
+    @if (Model.IsAdmin)
+    {
+        <div class="alert alert-info">Administrators can always use every screen, so there is nothing to set here.</div>
+        <a asp-action="Index" class="btn btn-outline-secondary">Back</a>
+    }
+    else
+    {
+        <div class="alert @(Model.FollowsRole ? "alert-secondary" : "alert-warning") py-2">
+            @if (Model.FollowsRole)
+            {
+                <span>No privileges are saved yet, so this user follows the role. The boxes below show what the role gives. Save to fix them for this user.</span>
+            }
+            else
+            {
+                <span>Only the ticked privileges are allowed. The user's role still sets the upper limit.</span>
+            }
+        </div>
+
+        <form method="post" asp-action="Permissions">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="UserId" />
+            <table class="table-modern">
+                <thead><tr><th>Screen</th><th class="text-center">View</th><th class="text-center">Add</th><th class="text-center">Edit</th><th class="text-center">Delete</th><th class="text-center">Download</th></tr></thead>
+                <tbody>
+                    @for (var i = 0; i < Model.Rows.Count; i++)
+                    {
+                        <tr>
+                            <td>
+                                <input type="hidden" name="Rows[@i].ScreenKey" value="@Model.Rows[i].ScreenKey" />
+                                <b>@Model.Rows[i].Title</b>
+                            </td>
+                            <td class="text-center"><input type="checkbox" class="form-check-input pv-view" name="Rows[@i].CanView" value="true" @(Model.Rows[i].CanView ? "checked" : "") /><input type="hidden" name="Rows[@i].CanView" value="false" /></td>
+                            <td class="text-center"><input type="checkbox" class="form-check-input pv-sub" name="Rows[@i].CanAdd" value="true" @(Model.Rows[i].CanAdd ? "checked" : "") /><input type="hidden" name="Rows[@i].CanAdd" value="false" /></td>
+                            <td class="text-center"><input type="checkbox" class="form-check-input pv-sub" name="Rows[@i].CanEdit" value="true" @(Model.Rows[i].CanEdit ? "checked" : "") /><input type="hidden" name="Rows[@i].CanEdit" value="false" /></td>
+                            <td class="text-center"><input type="checkbox" class="form-check-input pv-sub" name="Rows[@i].CanDelete" value="true" @(Model.Rows[i].CanDelete ? "checked" : "") /><input type="hidden" name="Rows[@i].CanDelete" value="false" /></td>
+                            <td class="text-center"><input type="checkbox" class="form-check-input pv-sub" name="Rows[@i].CanDownload" value="true" @(Model.Rows[i].CanDownload ? "checked" : "") /><input type="hidden" name="Rows[@i].CanDownload" value="false" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div class="d-flex gap-2 mt-3 flex-wrap">
+                <button type="submit" class="btn btn-primary">Save privileges</button>
+                <button type="submit" name="followRole" value="true" class="btn btn-outline-warning" onclick="return confirm('Remove the saved privileges and follow the role again?');">Reset to role</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </form>
+    }
+</div>
+@section Scripts {
+    <script>
+        // ticking Add / Edit / Delete / Download also ticks View; un-ticking View clears the rest
+        document.querySelectorAll("tbody tr").forEach(function (tr) {
+            var view = tr.querySelector(".pv-view");
+            if (!view) return;
+            tr.querySelectorAll(".pv-sub").forEach(function (c) {
+                c.addEventListener("change", function () { if (c.checked) view.checked = true; });
+            });
+            view.addEventListener("change", function () {
+                if (!view.checked) tr.querySelectorAll(".pv-sub").forEach(function (c) { c.checked = false; });
+            });
+        });
+    </script>
+}

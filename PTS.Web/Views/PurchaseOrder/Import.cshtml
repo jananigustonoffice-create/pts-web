@@ -1,0 +1,33 @@
+@{
+    ViewData["Title"] = "Upload purchase orders from Excel";
+}
+
+<div class="form-shell">
+    <div class="form-head">
+        <div class="fh-icon"><i class="fa-solid fa-file-excel"></i></div>
+        <div>
+            <h2>Upload purchase orders</h2>
+            <p>Choose an Excel file (.xlsx). Each row is one size of a PO.</p>
+        </div>
+        <button type="button" class="modal-x" data-bs-dismiss="modal" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="js-once">
+        <div class="form-body">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+
+            <div class="line-hint"><i class="fa-solid fa-circle-info mt-1"></i><span>The first row must have the columns <b>PO</b>, <b>Style</b>, <b>Buyer</b>, <b>Color</b>, <b>Size</b> and <b>Qty</b>. <b>Tolerance</b> is optional.</span></div>
+            <div class="line-hint"><i class="fa-solid fa-circle-info mt-1"></i><span>Styles, colours and sizes that are not in PTS yet are added automatically. The <b>Buyer</b> is used for a new style.</span></div>
+
+            <div class="field mt-3">
+                <label>Excel file <span class="req">*</span></label>
+                <input type="file" name="file" accept=".xlsx" class="form-control" required />
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-upload"></i> Upload</button>
+            <a asp-action="Index" class="btn btn-outline-secondary js-cancel">Cancel</a>
+        </div>
+    </form>
+</div>

@@ -1,0 +1,26 @@
+@model List<SmvRecordRowViewModel>
+@{
+    ViewData["Title"] = "SMV Records";
+}
+<div class="card-panel p-0">
+    <table class="table-modern">
+        <thead><tr><th>Factory</th><th>Line</th><th>Style</th><th>Helper SMV</th><th>Sewing SMV</th><th>Total SMV</th></tr></thead>
+        <tbody>
+            @foreach (var r in Model)
+            {
+                <tr>
+                    <td>@r.FactoryName</td>
+                    <td>@r.LineNo</td>
+                    <td>@r.StyleCode</td>
+                    <td>@r.Helper</td>
+                    <td>@r.Sewing</td>
+                    <td>@r.Total</td>
+                </tr>
+            }
+            @if (!Model.Any())
+            {
+                <tr><td colspan="6" class="text-muted text-center py-4">No SMV records yet.</td></tr>
+            }
+        </tbody>
+    </table>
+</div>

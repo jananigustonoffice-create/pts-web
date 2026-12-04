@@ -1,0 +1,53 @@
+.lb-bar { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 14px; }
+.lb-bar label { display: flex; flex-direction: column; font-size: .8rem; font-weight: 600; color: #475569; gap: 4px; }
+.lb-bar select, .lb-bar input { min-width: 180px; }
+.lb-actions { margin-left: auto; display: flex; gap: 8px; }
+.lb-note { margin-bottom: 12px; font-size: .9rem; }
+.lb-note .warn { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; border-radius: 10px; padding: 8px 14px; margin-bottom: 6px; }
+.lb-note .info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; border-radius: 10px; padding: 8px 14px; margin-bottom: 6px; }
+
+.lb-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.lb-tile { background: #fff; border-radius: 14px; padding: 12px 16px; box-shadow: 0 4px 18px rgba(15,23,42,.08); border-top: 4px solid var(--c, #3b82f6); }
+.lb-tile small { display: block; color: #64748b; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+.lb-tile b { display: block; font-size: 1.7rem; line-height: 1.15; color: #0f172a; }
+.lb-tile em { font-style: normal; font-size: .85rem; font-weight: 700; }
+.up { color: #15803d; } .down { color: #b91c1c; } .same { color: #64748b; }
+
+.lb-card { background: #fff; border-radius: 16px; padding: 16px 18px; box-shadow: 0 4px 24px rgba(15,23,42,.07); margin-bottom: 16px; }
+.lb-title { font-weight: 800; font-size: 1.05rem; color: #0f172a; margin-bottom: 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+.lb-title i { color: #3b82f6; } .lb-title small { color: #64748b; font-weight: 500; font-size: .8rem; }
+.lb-scroll { overflow-x: auto; }
+.lb-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.lb-table th { background: #0f172a; color: #fff; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; padding: 8px 8px; text-align: center; white-space: nowrap; position: sticky; top: 0; }
+.lb-table th.edit { background: #1d4ed8; }
+.lb-table td { padding: 6px 8px; border-bottom: 1px solid #e2e8f0; text-align: center; white-space: nowrap; }
+.lb-table td.l { text-align: left; }
+.lb-table tr:hover td { background: #f8fafc; }
+.lb-table td small { display: block; color: #64748b; font-size: .72rem; }
+.lb-table input { width: 66px; text-align: center; border: 1.5px solid #93c5fd; border-radius: 8px; padding: 3px 4px; font-weight: 700; background: #fff; }
+.lb-table input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.2); }
+.lb-table input.tgt { width: 84px; }
+.chip { display: inline-block; padding: 2px 10px; border-radius: 20px; font-weight: 800; font-size: .75rem; color: #fff; }
+.chip.meet { background: #16a34a; } .chip.close { background: #d97706; } .chip.miss { background: #dc2626; } .chip.wait { background: #64748b; }
+.lb-table tfoot td { font-weight: 800; background: #f1f5f9; border-top: 2px solid #0f172a; }
+.arrow { font-size: .75rem; font-weight: 800; margin-left: 4px; }
+
+.lb-two { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; }
+.lb-skillchart { height: 260px; position: relative; margin-bottom: 10px; }
+.lb-small th { position: static; }
+.lb-help { margin: 0; padding-left: 18px; color: #334155; font-size: .88rem; line-height: 1.5; }
+.lb-help li { margin-bottom: 6px; }
+@media (max-width: 992px) { .lb-two { grid-template-columns: 1fr; } .lb-actions { margin-left: 0; } }
+
+.lb-table th.db { background: #475569; } .lb-table td.dbc { background: #f1f5f9; font-weight: 700; color: #334155; }
+.lb-table th[rowspan], .lb-table thead tr:first-child th { position: static; }
+.lb-table td small.down { color: #b91c1c; } .lb-table td small.up { color: #15803d; }
+
+/* cadre up / down steppers and the skill picker */
+.st { display: inline-flex; align-items: center; gap: 2px; }
+.st button { width: 26px; height: 28px; border: 1.5px solid #93c5fd; background: #eff6ff; color: #1d4ed8; font-weight: 900; border-radius: 8px; line-height: 1; cursor: pointer; }
+.st button:hover { background: #dbeafe; }
+.st input { width: 48px !important; }
+.lb-table select.sk { border: 1.5px solid #93c5fd; border-radius: 8px; padding: 3px 4px; font-weight: 700; background: #fff; max-width: 110px; }
+.lb-table input.skf { width: 70px; }
+.lb-table td small { white-space: nowrap; }

@@ -1,0 +1,148 @@
+@model List<PTS.Web.Services.HourlyReportTable>
+@{
+    ViewData["Title"] = "Hourly Production";
+
+    var day = DateTime.TryParse(ViewData["Date"]?.ToString(), out var d) ? d : DateTime.Today;
+    string TabId(int i) => "hr-pane-" + i;
+    var withHelpers = ViewData["Helpers"] as bool? ?? true;
+    string HelpersRoute() => withHelpers ? null! : "false";
+
+    // columns shown with two decimals, as in the old grid
+    var twoDecimals = new HashSet<string> { "SMV", "FOC.Hr", "AV.Hr", "EFF", "PTP", "ER min", "ALL min", "Eff%(LINE OUT)", "Eff%(QC OUT)" };
+    string Show(string column, object? v)
+    {
+        if (v is null) return "";
+        if (v is decimal m) return twoDecimals.Contains(column) ? m.ToString("0.00") : m.ToString("0.##");
+        return v.ToString() ?? "";
+    }
+}
+
+<div class="data-toolbar">
+    <form method="get" id="searchForm" class="date-nav">
+        <a asp-action="Index" asp-route-date="@day.AddDays(-1).ToString("yyyy-MM-dd")" asp-route-helpers="@HelpersRoute()" class="dn-arrow" title="Previous day" aria-label="Previous day"><i class="fa-solid fa-chevron-left"></i></a>
+        @if (!withHelpers) { <input type="hidden" name="helpers" value="false" /> }
+        <label class="dn-date" title="Click to pick another date">
+            <i class="fa-regular fa-calendar-days"></i>
+            <span><small>@day.ToString("dddd")@(day.Date == DateTime.Today ? " - TODAY" : "")</small><b>@day.ToString("dd MMM yyyy")</b></span>
+            <input type="date" id="dateInput" name="date" value="@day.ToString("yyyy-MM-dd")" onchange="this.form.submit()" />
+        </label>
+        <a asp-action="Index" asp-route-date="@day.AddDays(1).ToString("yyyy-MM-dd")" asp-route-helpers="@HelpersRoute()" class="dn-arrow" title="Next day" aria-label="Next day"><i class="fa-solid fa-chevron-right"></i></a>
+        @if (day.Date != DateTime.Today)
+        {
+            <a asp-action="Index" asp-route-helpers="@HelpersRoute()" class="btn btn-outline-primary">Today</a>
+        }
+    </form>
+    <div class="hr-mode" role="group" aria-label="Operators counted in the efficiency" title="MO = machine operators. The old report counts MO + helper.">
+        <a asp-action="Index" asp-route-date="@day.ToString("yyyy-MM-dd")" class="@(withHelpers ? "on" : "")"><i class="fa-solid fa-users"></i> MO + helper</a>
+        <a asp-action="Index" asp-route-date="@day.ToString("yyyy-MM-dd")" asp-route-helpers="false" class="@(withHelpers ? "" : "on")"><i class="fa-solid fa-user"></i> MO only</a>
+    </div>
+    <a asp-controller="LineInRecord" asp-action="Index" asp-route-date="@day.ToString("yyyy-MM-dd")" class="btn btn-outline-primary ms-auto"><i class="fa-solid fa-arrow-left"></i> Input Recorder</a>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="data-card">
+        <div class="empty-state">
+            <i class="fa-regular fa-folder-open"></i>
+            <strong>No hourly counts for this day</strong>
+            This sheet is made from the hourly counts entered on the <a asp-controller="LineInRecord" asp-action="Index" asp-route-date="@day.ToString("yyyy-MM-dd")">Input Recorder</a> cards.
+        </div>
+    </div>
+}
+else
+{
+    <div class="region-tabs" id="factoryTabs" role="tablist" aria-label="Show the sheet by factory">
+        @for (var i = 0; i < Model.Count; i++)
+        {
+            <button type="button" class="rt @(i == 0 ? "active" : "")" data-pane="@TabId(i)" role="tab" aria-selected="@(i == 0 ? "true" : "false")"><i class="fa-regular fa-building"></i> @Model[i].FactoryName</button>
+        }
+    </div>
+
+    @for (var i = 0; i < Model.Count; i++)
+    {
+        var t = Model[i];
+        var excelUrl = Url.Action("Excel", "HourlyReport", new { date = day.ToString("yyyy-MM-dd"), factoryId = t.FactoryId, helpers = withHelpers ? (bool?)null : false });
+        var excelName = $"{t.FactoryName.Replace(" ", "_")}_{day:yyyyMMdd}{(withHelpers ? "" : "_MOonly")}.xlsx";
+
+        <div class="factory-pane" id="@TabId(i)" role="tabpanel" style="@(i == 0 ? "" : "display:none")">
+            <div class="hr-actions">
+                <a href="@excelUrl" class="btn btn-excel" download="@excelName"><i class="fa-solid fa-file-excel"></i> Download Excel</a>
+                <button type="button" class="btn btn-excel" data-share-excel="@excelUrl" data-share-name="@excelName" data-share-title="Production Report - @t.FactoryName - @day.ToString("yyyy-MM-dd")"><i class="fa-solid fa-share-nodes"></i> Share</button>
+                <span class="text-muted small">@t.FactoryName . @t.WorkingHours working hours</span>
+            </div>
+
+            <div class="data-card hr-wrap">
+                <table class="data-table hr-table">
+                    <thead>
+                        <tr>
+                            @foreach (var col in t.Columns)
+                            {
+                                <th class="@(col == "Line" || col == "Style" ? "" : "num")">@col</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in t.Rows)
+                        {
+                            var line = row.Cells[0]?.ToString() ?? "";
+                            var cls = line.Contains("TTL") ? "hr-ttl" : line.StartsWith("POUCH") ? "hr-pouch" : "";
+                            <tr class="@cls">
+                                @for (var c = 0; c < t.Columns.Count; c++)
+                                {
+                                    <td class="@(t.Columns[c] == "Line" || t.Columns[c] == "Style" ? "" : "num")">@Show(t.Columns[c], row.Cells[c])</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}
+
+@section Scripts {
+    <script>
+        // Factory tabs
+        (function () {
+            var tabs = document.querySelectorAll("#factoryTabs .rt");
+            var panes = document.querySelectorAll(".factory-pane");
+            function select(id) {
+                panes.forEach(function (p) { p.style.display = p.id === id ? "" : "none"; });
+                tabs.forEach(function (t) {
+                    var on = t.getAttribute("data-pane") === id;
+                    t.classList.toggle("active", on);
+                    t.setAttribute("aria-selected", on ? "true" : "false");
+                });
+            }
+            tabs.forEach(function (t) { t.addEventListener("click", function () { select(t.getAttribute("data-pane")); }); });
+        })();
+
+        // the big date opens the calendar
+        document.querySelectorAll(".dn-date").forEach(function (l) {
+            l.addEventListener("click", function (e) {
+                var i = l.querySelector("input");
+                if (i && i.showPicker) { e.preventDefault(); try { i.showPicker(); } catch (x) { } }
+            });
+        });
+
+        // Share: send the Excel file through the phone's / Windows' share list (WhatsApp, e-mail ...); else just download it
+        document.querySelectorAll("[data-share-excel]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                var url = btn.getAttribute("data-share-excel"), name = btn.getAttribute("data-share-name");
+                var label = btn.innerHTML;
+                btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Preparing...';
+                fetch(url, { credentials: "same-origin" }).then(function (r) { return r.blob(); }).then(function (blob) {
+                    var file = new File([blob], name, { type: blob.type });
+                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                        return navigator.share({ files: [file], title: btn.getAttribute("data-share-title") }).catch(function (e) { if (!e || e.name !== "AbortError") throw e; });
+                    }
+                    var a = document.createElement("a");
+                    a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+                    if (window.ptsToast) window.ptsToast("success", "The Excel file was downloaded. You can now send it on WhatsApp or e-mail.");
+                }).catch(function () {
+                    if (window.ptsToast) window.ptsToast("error", "Could not share the file. Please use Download Excel.");
+                }).then(function () { btn.disabled = false; btn.innerHTML = label; });
+            });
+        });
+    </script>
+}

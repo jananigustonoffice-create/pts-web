@@ -1,0 +1,34 @@
+@model HourlyBalanceViewModel
+@{
+    ViewData["Title"] = "Hourly Balance";
+}
+<div class="card-panel" style="max-width:480px;">
+    <form method="get">
+        <div class="mb-3">
+            <label class="form-label">Factory</label>
+            <select name="factoryId" class="form-select" onchange="this.form.submit()">
+                <option value="">Select a factory</option>
+                @foreach (var f in Model.FactoryOptions)
+                {
+                    <option value="@f.FactoryId" selected="@(f.FactoryId == Model.FactoryId)">@f.FactoryName (@f.WorkingHours hrs/day)</option>
+                }
+            </select>
+        </div>
+        @if (Model.FactoryId.HasValue)
+        {
+            <div class="mb-3">
+                <label class="form-label">Hour worked so far</label>
+                <input type="number" name="hour" min="1" max="24" class="form-control" value="@Model.Hour" onchange="this.form.submit()" />
+            </div>
+        }
+        <noscript><button type="submit" class="btn btn-primary">Go</button></noscript>
+    </form>
+
+    @if (Model.RemainingHours.HasValue)
+    {
+        <div class="stat-card mt-3">
+            <div class="stat-value">@Model.RemainingHours</div>
+            <div class="stat-label">Remaining working hours (of @Model.WorkingHours)</div>
+        </div>
+    }
+</div>

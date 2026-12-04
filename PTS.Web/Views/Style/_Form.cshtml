@@ -1,0 +1,140 @@
+@model StyleFormViewModel
+@{ var isEditing = Model.StyleId != 0; }
+
+<div class="form-shell wide">
+    <div class="form-head">
+        <div class="fh-icon"><i class="fa-solid fa-tag"></i></div>
+        <div>
+            <h2>@(isEditing ? "Edit style" : "Add a new style")</h2>
+            <p>Choose the customer, enter the style, then list each colour with its sizes.</p>
+        </div>
+        <button type="button" class="modal-x" data-bs-dismiss="modal" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <form method="post" id="styleForm" class="js-once" novalidate>
+        <div class="form-body">
+            <input type="hidden" asp-for="StyleId" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+
+            <div class="form-section">
+                <div class="form-section-title"><span class="step">1</span> Style details</div>
+                <div class="row">
+                    <div class="col-md-6 field">
+                        <label asp-for="CustomerId">Customer <span class="req">*</span></label>
+                        <select asp-for="CustomerId" class="form-select">
+                            <option value="">Choose a customer...</option>
+                            @foreach (var c in Model.CustomerOptions)
+                            {
+                                <option value="@c.CustomerId">@c.CustomerName</option>
+                            }
+                        </select>
+                        <span asp-validation-for="CustomerId" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6 field">
+                        <label asp-for="StyleCode">Style <span class="req">*</span></label>
+                        <input asp-for="StyleCode" class="form-control caps-input" placeholder="e.g. ST1234" autocomplete="off" />
+                        <span class="hint">Saved in CAPITAL letters.</span>
+                        <span asp-validation-for="StyleCode" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="form-section-title"><span class="step">2</span> Colours &amp; sizes</div>
+                <div class="line-hint"><i class="fa-solid fa-circle-info mt-1"></i><span>Add one row for each colour. In <b>Sizes</b>, type the sizes separated by commas, for example <b>S, M, L, XL</b>.</span></div>
+                <span asp-validation-for="Colors" class="text-danger small d-block mb-2"></span>
+
+                <div class="data-card" style="box-shadow:none;">
+                    <table class="data-table" id="colorRows">
+                        <thead><tr><th style="width:34%">Colour</th><th>Sizes</th><th style="width:56px"></th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <button type="button" id="addColorRow" class="btn btn-outline-primary btn-sm mt-3"><i class="fa-solid fa-plus"></i> Add another colour</button>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save style</button>
+            <a asp-action="Index" class="btn btn-outline-secondary js-cancel">Cancel</a>
+            <span class="spacer"></span>
+            <span class="note"><span style="color:#e11d48">*</span> required</span>
+        </div>
+    </form>
+</div>
+
+<script>
+    (function () {
+        var existing = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Colors));
+        var tbody = document.querySelector("#colorRows tbody");
+
+        function addRow(colorCode, sizesCsv) {
+            var idx = tbody.children.length;
+            var tr = document.createElement("tr");
+
+            function cell(input) {
+                var td = document.createElement("td");
+                td.appendChild(input);
+                return td;
+            }
+
+            var colorInput = document.createElement("input");
+            colorInput.type = "text";
+            colorInput.className = "form-control caps-input";
+            colorInput.name = "Colors[" + idx + "].ColorCode";
+            colorInput.placeholder = "e.g. BLACK";
+            colorInput.autocomplete = "off";
+            colorInput.value = colorCode || "";
+
+            var sizesInput = document.createElement("input");
+            sizesInput.type = "text";
+            sizesInput.className = "form-control caps-input";
+            sizesInput.name = "Colors[" + idx + "].SizesCsv";
+            sizesInput.placeholder = "S, M, L, XL";
+            sizesInput.autocomplete = "off";
+            sizesInput.value = sizesCsv || "";
+
+            var removeBtn = document.createElement("button");
+            removeBtn.type = "button";
+            removeBtn.className = "mini-x remove-row";
+            removeBtn.title = "Remove this colour";
+            removeBtn.setAttribute("aria-label", "Remove this colour");
+            removeBtn.innerHTML = '<i class="fa-solid fa-trash-can"></i>';
+
+            tr.appendChild(cell(colorInput));
+            tr.appendChild(cell(sizesInput));
+            tr.appendChild(cell(removeBtn));
+            tbody.appendChild(tr);
+            return colorInput;
+        }
+
+        function reindex() {
+            Array.from(tbody.children).forEach(function (tr, idx) {
+                tr.querySelectorAll("input").forEach(function (input) {
+                    input.name = input.name.replace(/Colors\[\d+\]/, "Colors[" + idx + "]");
+                });
+            });
+        }
+
+        tbody.addEventListener("click", function (e) {
+            var btn = e.target.closest(".remove-row");
+            if (!btn) return;
+            if (tbody.children.length === 1) {   // keep one empty row so the table is never blank
+                tbody.querySelectorAll("input").forEach(function (i) { i.value = ""; });
+                return;
+            }
+            btn.closest("tr").remove();
+            reindex();
+        });
+
+        document.getElementById("addColorRow").addEventListener("click", function () {
+            addRow("", "").focus();
+        });
+
+        if (existing.length) {
+            existing.forEach(function (c) { addRow(c.ColorCode, c.SizesCsv); });
+        } else {
+            addRow("", "");
+        }
+    })();
+</script>
