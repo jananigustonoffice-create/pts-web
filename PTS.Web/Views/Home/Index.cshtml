@@ -164,6 +164,7 @@
     <div class="mg-kpis">
         @if (isP) { <div class="mg-kpi"><span class="ico c1"><i class="fa-solid fa-calendar-check"></i></span><small>Working days</small><b>@Model.DaysWithData</b><em>days with output</em></div> }
         else { <div class="mg-kpi"><span class="ico c1"><i class="fa-solid fa-clipboard-list"></i></span><small>Plan</small><b>@Model.PlanQty.ToString("N0")</b><em>pcs planned</em></div> }
+        @if (!isP) { <div class="mg-kpi wip"><span class="ico c6"><i class="fa-solid fa-hourglass-half"></i></span><small>WIP</small><b>@Model.Wip.ToString("N0")</b><em>plan - QC out</em></div> }
         <div class="mg-kpi"><span class="ico c2"><i class="fa-solid fa-bullseye"></i></span><small>Forecast</small><b>@Model.ForecastQty.ToString("N0")</b><em>pcs promised</em></div>
         <div class="mg-kpi"><span class="ico c3"><i class="fa-solid fa-arrow-right-to-bracket"></i></span><small>Line out</small><b>@Model.TodayLineInQty.ToString("N0")</b><em>@Model.Achievement.ToString("0.#")% of forecast</em></div>
         <div class="mg-kpi"><span class="ico c4"><i class="fa-solid fa-circle-check"></i></span><small>QC out</small><b>@Model.TodayQcOutQty.ToString("N0")</b><em>@Model.QcRate.ToString("0.#")% passed</em></div>
@@ -229,7 +230,7 @@
                         <div class="mg-fac-body">
                             <div class="mg-mini-ring" style="--p:@fp"><b>@f.Achievement.ToString("0")<small>%</small></b></div>
                             <dl>
-                                @if (!isP) { <div><dt>Plan</dt><dd>@f.PlanQty.ToString("N0")</dd></div> }
+                                @if (!isP) { <div><dt>Plan</dt><dd>@f.PlanQty.ToString("N0")</dd></div> <div class="wip-row"><dt>WIP</dt><dd>@f.Wip.ToString("N0")</dd></div> }
                                 <div><dt>Forecast</dt><dd>@f.ForecastQty.ToString("N0")</dd></div>
                                 <div><dt>Line out</dt><dd>@f.LineIn.ToString("N0")</dd></div>
                                 <div><dt>QC out</dt><dd>@f.QcOut.ToString("N0")</dd></div>
@@ -527,6 +528,9 @@
     .mg-kpi b { font-size: 2rem; font-weight: 800; letter-spacing: -.03em; color: var(--ink); line-height: 1.15; }
     .mg-kpi b sup { font-size: .95rem; font-weight: 700; }
     .mg-kpi em { font-style: normal; color: #94a3b8; font-size: .78rem; }
+    .mg-kpi.wip { background: linear-gradient(135deg, #fff7ed, #fff); border-color: #fdba74; box-shadow: 0 0 0 2px #fed7aa; }
+    .mg-kpi.wip b { color: #c2410c; }
+    .mg-fac-body dl .wip-row dt, .mg-fac-body dl .wip-row dd { color: #c2410c; font-weight: 800; }
     .mg-kpi.gain { background: linear-gradient(135deg, #ecfdf5, #fff); border-color: #a7f3d0; }
     .mg-kpi .ico { position: absolute; right: 1rem; top: 1rem; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; color: #fff; font-size: 1.05rem; }
     .ico.c1 { background: linear-gradient(135deg, #6366f1, #8b9bff); } .ico.c2 { background: linear-gradient(135deg, #f59e0b, #fcd34d); } .ico.c3 { background: linear-gradient(135deg, #0ea5e9, #67d4ff); }

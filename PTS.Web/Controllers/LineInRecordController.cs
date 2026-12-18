@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PTS.Web.Models;
 using PTS.Web.Services;
@@ -153,9 +153,9 @@ public class LineInRecordController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Context(int purchaseOrderId, string lineNo, int? recordId)
+    public async Task<IActionResult> Context(int purchaseOrderId, string lineNo, int? recordId, int? factoryId, DateTime? date)
     {
-        return Json(await _service.GetContextAsync(purchaseOrderId, lineNo, recordId > 0 ? recordId : null));
+        return Json(await _service.GetContextAsync(purchaseOrderId, lineNo, recordId > 0 ? recordId : null, factoryId, date));
     }
 
     [HttpPost]
@@ -171,6 +171,17 @@ public class LineInRecordController : Controller
 
         TempData["Error"] = result.Error ?? "Could not delete record.";
         return RedirectToAction(nameof(Index));
+    }
+
+    // One click: the unfinished part (WIP) of every line of this day moves to the next production day.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> MoveAllWip(DateTime date)
+    {
+        var (lines, pieces, target) = await _service.MoveWipToNextDayAsync(date, await MyFactoryIdAsync());
+        if (pieces > 0) TempData["Success"] = $"WIP moved to {target:dd MMM yyyy}: {pieces:N0} pieces on {lines} line(s).";
+        else TempData["Error"] = "There is no WIP to move for this day.";
+        return RedirectToAction(nameof(Index), new { date = date.ToString("yyyy-MM-dd") });
     }
 
     // Deletes the whole plan of one line card (all its plan records) for the day. Hourly counts already entered are kept.

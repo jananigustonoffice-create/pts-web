@@ -47,7 +47,9 @@ public class LineInContextDto
 {
     public bool IsSpecialLine { get; set; }
     public int PoQty { get; set; }
-    public int UsedQty { get; set; }
+    public int UsedQty { get; set; }      // actual usage (QC out)
+    public int PlannedQty { get; set; }   // everything planned for the PO
+    public int LineWip { get; set; }      // same number as the line card: this line, this day, plan - QC out
     // what the record being edited already holds (0 when adding a new record)
     public int OwnQty { get; set; }
 }

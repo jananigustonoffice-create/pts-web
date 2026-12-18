@@ -141,6 +141,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<LineInRecord> LineInRecords => Set<LineInRecord>();
     public DbSet<LineInRecordSize> LineInRecordSizes => Set<LineInRecordSize>();
     public DbSet<HourlyProduction> HourlyProductions => Set<HourlyProduction>();
+    public DbSet<QcScan> QcScans => Set<QcScan>();
     public DbSet<DepartmentReason> DepartmentReasons => Set<DepartmentReason>();
     public DbSet<IERecord> IERecords => Set<IERecord>();
 
@@ -245,6 +246,17 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             e.HasOne(x => x.PurchaseOrder).WithMany()
                 .HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => new { x.FactoryId, x.LineNo, x.Hour, x.StyleId, x.PurchaseOrderId, x.ColorCode, x.RecordedDate });
+        });
+
+        builder.Entity<QcScan>(e =>
+        {
+            e.HasOne(x => x.Factory).WithMany()
+                .HasForeignKey(x => x.FactoryId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.PurchaseOrder).WithMany()
+                .HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.ScanCode).HasMaxLength(100);
+            e.HasIndex(x => new { x.PurchaseOrderId, x.ScanCode }).IsUnique().HasFilter("[ScanCode] IS NOT NULL");
+            e.HasIndex(x => new { x.FactoryId, x.LineNo, x.ScannedAt });
         });
 
         builder.Entity<IERecord>(e =>

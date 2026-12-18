@@ -26,6 +26,7 @@ public class DashboardViewModel
     public int TodayLineInQty { get; set; }
     public int TodayQcOutQty { get; set; }
     public int PlanQty { get; set; }
+    public int Wip => Math.Max(0, PlanQty - TodayQcOutQty);
     public decimal ForecastQty { get; set; }
     public decimal Achievement { get; set; }      // line-in as % of the day's forecast (the old PTP)
     public decimal Pace { get; set; }             // line-in as % of what the forecast expects by now
@@ -99,6 +100,7 @@ public class DashFactoryCard
     public int ActiveHours { get; set; }
     public decimal WorkingHours { get; set; }
     public int PlanQty { get; set; }
+    public int Wip => Math.Max(0, PlanQty - QcOut);
     public decimal ForecastQty { get; set; }
     public int LineIn { get; set; }
     public int QcOut { get; set; }

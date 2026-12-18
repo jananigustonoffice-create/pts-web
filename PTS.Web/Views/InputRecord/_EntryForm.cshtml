@@ -79,7 +79,7 @@
             </div>
 
             <div class="form-section">
-                <div class="form-section-title"><span class="step">2</span> Plan quantity</div>
+                <div class="form-section-title"><span class="step">2</span> Plan quantity <span id="wipChip" class="wip-chip" style="display:none;margin-left:auto" title="This line on this day: plan - QC out (same as the card)"></span></div>
                 @if (isEditing)
                 {
                     <div class="line-hint"><i class="fa-solid fa-circle-info mt-1"></i><span><b>Plan qty</b> shows what is saved now. Change it to the new total and save.</span></div>
@@ -92,13 +92,12 @@
                 <div class="data-card" style="box-shadow:none;">
                     <table class="data-table size-entry" id="qtyTable" style="display:none">
                         <thead>
-                            <tr><th class="num">PO qty</th><th class="num">Used so far</th><th class="num">Available</th><th class="num">Plan qty</th></tr>
+                            <tr><th class="num">PO qty</th><th class="num">Actual usage (QC out)</th><th class="num">Plan qty</th></tr>
                         </thead>
                         <tbody>
                             <tr>
                                 <td class="num" id="poQty"></td>
                                 <td class="num" id="usedQty"></td>
-                                <td class="num" id="availQty"></td>
                                 <td class="num"><input type="number" id="qtyInput" class="form-control form-control-sm" /></td>
                             </tr>
                         </tbody>
@@ -194,7 +193,7 @@
             qtyEmpty.style.display = "block";
             qtyTotal.value = 0;
             if (!poSelect.value || !lineSelect.value) return;
-            var url = "/LineInRecord/Context?purchaseOrderId=" + poSelect.value + "&lineNo=" + encodeURIComponent(lineSelect.value) + "&recordId=" + recordId;
+            var url = "/LineInRecord/Context?purchaseOrderId=" + poSelect.value + "&lineNo=" + encodeURIComponent(lineSelect.value) + "&recordId=" + recordId + "&factoryId=" + encodeURIComponent(factorySelect.value) + "&date=" + encodeURIComponent(document.getElementById("RecordedDate").value);
             fetch(url).then(function (r) { return r.json(); }).then(function (ctx) {
                 specialBanner.style.display = ctx.isSpecialLine ? "block" : "none";
                 qtyEmpty.style.display = "none";
@@ -205,13 +204,15 @@
 
                 document.getElementById("poQty").textContent = ctx.poQty;
                 document.getElementById("usedQty").textContent = ctx.usedQty;
-                var availTd = document.getElementById("availQty");
-                availTd.textContent = available;
-                availTd.className = "num " + (available > 0 ? "avail-ok" : "avail-zero");
+                var wip = Math.max(0, ctx.lineWip || 0);
+                var wipChip = document.getElementById("wipChip");
+                wipChip.textContent = "WIP " + wip;
+                wipChip.className = "wip-chip" + (wip > 0 ? "" : " zero");
+                wipChip.style.display = "inline-block";
 
                 qtyInput.min = "0";
                 if (ctx.isSpecialLine) qtyInput.removeAttribute("max");
-                else qtyInput.max = String(available + moving);
+                else qtyInput.max = String(available);
                 qtyInput.value = typed !== null ? typed : (carryOver ? carryOver.qty : 0);
                 typed = null;
                 updateTotal();
@@ -221,6 +222,7 @@
         factorySelect.addEventListener("change", function () { populateLines(); loadContext(); });
         lineSelect.addEventListener("change", loadContext);
         poSelect.addEventListener("change", loadContext);
+        document.getElementById("RecordedDate").addEventListener("change", loadContext);
 
         populateLines();
         // fill in the saved line. Its name can differ from the factory's line list (capitals, spaces, or a line since

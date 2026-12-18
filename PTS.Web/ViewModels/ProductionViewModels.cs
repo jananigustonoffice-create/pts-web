@@ -51,6 +51,8 @@ public class ProductionCardViewModel
     public int TotalLineIn { get; set; }
     public int TotalQCOut { get; set; }
 
+    // WIP: planned but not yet QC-out (e.g. plan 200, QC out 100 -> WIP 100)
+    public int Wip => Math.Max(0, PlanQty - TotalQCOut);
     public int DonePercent => PlanQty <= 0 ? 0 : (int)Math.Min(100, Math.Round(TotalQCOut * 100.0 / PlanQty));
     public bool ForecastOverPlan => !NoPlan && ForecastQty.HasValue && ForecastQty.Value > PlanQty;
     public bool HasLowHour => Hours.Any(h => h.Low);

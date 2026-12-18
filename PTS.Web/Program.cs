@@ -59,6 +59,8 @@ builder.Services.AddScoped<HourlyReportService>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<LineInRecordService>();
 builder.Services.AddScoped<HourlyProductionService>();
+builder.Services.AddScoped<QcScanService>();
+builder.Services.AddHostedService<AutoMoveWipService>();
 builder.Services.AddScoped<IERecordService>();
 builder.Services.AddScoped<ReportService>();
 

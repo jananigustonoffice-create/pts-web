@@ -634,3 +634,18 @@ a.ph { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .prod-line.empty, .prod-line.empty .pl-icon, .prod-line.empty .pl-fill { animation: none; } }
 .rc-delplan { margin-top: .5rem; }
 .rc-delplan .fc-btn { width: 100%; justify-content: center; }
+
+/* WIP highlight (plan - QC out) */
+.wip-hi { background: #fff7ed; color: #c2410c; font-weight: 800; font-size: 1.05rem; }
+.wip-hi.wip-zero { background: #ecfdf5; color: #059669; }
+.rc-total .wip-chip { display: inline-block; margin-top: .35rem; padding: .15rem .55rem; border-radius: 999px; background: #f97316; color: #fff; font-size: .78rem; letter-spacing: .04em; }
+.rc-total .wip-chip.zero { background: #10b981; }
+.wip-text { color: #c2410c; background: #fff7ed; padding: 0 .4rem; border-radius: 6px; }
+.summary-tile.wip-tile { --tc: #c2410c; --tc2: #fb923c; }
+
+/* WIP on the cards: strong, readable colours (override the light grey text of the card) */
+.rc-total .wip-chip { background: #c2410c !important; color: #ffffff !important; font-size: .85rem; font-weight: 800; padding: .25rem .7rem; }
+.rc-total .wip-chip.zero { background: #047857 !important; }
+.rc-prog span b.wip-text, .wip-text { color: #9a3412 !important; background: #ffedd5 !important; border: 1px solid #fb923c; font-weight: 800 !important; font-size: .85rem; padding: .05rem .5rem; border-radius: 6px; }
+.form-section-title .wip-chip { padding: .25rem .7rem; border-radius: 999px; background: #c2410c; color: #fff; font-size: .85rem; font-weight: 800; letter-spacing: .04em; text-transform: none; }
+.form-section-title .wip-chip.zero { background: #047857; }

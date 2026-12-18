@@ -18,6 +18,7 @@ public class HourlyReportTable
     public int FactoryId { get; set; }
     public string FactoryName { get; set; } = string.Empty;
     public int WorkingHours { get; set; }
+    public int CycleTime { get; set; } = 60;
     public List<string> Columns { get; set; } = new();
     public List<HourlyReportRow> Rows { get; set; } = new();
 }
@@ -341,7 +342,7 @@ public class HourlyReportService
             return -1;
         }
 
-        var result = new HourlyReportTable { FactoryId = factoryId, FactoryName = factoryName, WorkingHours = workingHours, Columns = cols };
+        var result = new HourlyReportTable { FactoryId = factoryId, FactoryName = factoryName, WorkingHours = workingHours, CycleTime = cTime, Columns = cols };
         foreach (var grp in rows.GroupBy(r => ExtractNumber((string)r[C("Line")]!)).OrderBy(g => g.Key))
             foreach (var r in grp.Where(r => !IsPouch(r)).OrderBy(r => (string)r[C("Line")]!, LineNoComparer.Instance))
                 result.Rows.Add(new HourlyReportRow { Kind = "data", Cells = r });
@@ -395,9 +396,100 @@ public class HourlyReportService
             }
         }
 
+        WriteFormulas(ws, table);
         ws.Cells[ws.Dimension.Address].AutoFitColumns();
         AddSummarySheet(package, table, date, includeHelper);
+        package.Workbook.CalcMode = ExcelCalcMode.Automatic;
+        try { package.Workbook.Calculate(); } catch { /* Excel works the formulas out when the file is opened */ }
         return package.GetAsByteArray();
+    }
+
+    // The calculated columns are real Excel formulas, so a number typed into the sheet (forecast, an hour, MO...) updates the rest.
+    // Values written above stay for the typed-in inputs (SMV, MO, helper, forecast, hours); only what the old sheet calculated is a formula.
+    private static void WriteFormulas(ExcelWorksheet ws, HourlyReportTable table)
+    {
+        var cols = table.Columns;
+        string L(string name) => OfficeOpenXml.ExcelCellBase.GetAddressCol(cols.IndexOf(name) + 1);
+        var hasHours = table.WorkingHours > 0;
+        var firstHour = hasHours ? L("Hour 1") : null;
+        var lastHour = hasHours ? L("Hour " + table.WorkingHours) : null;
+        var ct = table.CycleTime.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        void Set(int row, string col, string formula) => ws.Cells[L(col) + row].Formula = formula;
+        bool Has(HourlyReportRow rw, string col) => rw.Cells[cols.IndexOf(col)] is not null;
+
+        // sheet rows: header is row 1, table.Rows[i] is row i + 2
+        int lineTtlIdx = table.Rows.FindIndex(x => x.Kind == "ttl");
+        int cpuTtlIdx = table.Rows.FindLastIndex(x => x.Kind == "ttl");
+        int grandIdx = table.Rows.FindIndex(x => x.Kind == "grand");
+        int dataFirst = 2, dataLast = lineTtlIdx + 1;                         // rows above the Line TTL row
+        int pouchFirst = lineTtlIdx + 3, pouchLast = cpuTtlIdx + 1;           // rows between Line TTL and CPU TTL
+
+        for (var i = 0; i < table.Rows.Count; i++)
+        {
+            var rw = table.Rows[i];
+            var R = i + 2;
+            if (rw.Kind is "data" or "pouch")
+            {
+                if (hasHours) Set(R, "LineOut", $"SUM({firstHour}{R}:{lastHour}{R})");
+                Set(R, "PTP", $"IF({L("Forecast")}{R}>0,{L("LineOut")}{R}*100/{L("Forecast")}{R},0)");
+                Set(R, "(+/-)", $"{L("LineOut")}{R}-{L("Forecast")}{R}");
+                Set(R, "Unknown", $"-({L("(+/-)")}{R})");
+                if (hasHours)
+                    Set(R, "NEXT HR PLAN", $"IF(AND(COUNTIF({firstHour}{R}:{lastHour}{R},0)>0,{L("Unknown")}{R}<>0),ROUND({L("Unknown")}{R}/COUNTIF({firstHour}{R}:{lastHour}{R},0),2),0)");
+                Set(R, "FOC.Hr", $"IF(AND({L("Forecast")}{R}>0,{L("SMV")}{R}>0),ROUND({L("SMV")}{R}*{L("Forecast")}{R}/{ct},2),0)");
+                Set(R, "ER min", $"{L("SMV")}{R}*{L("QCOut")}{R}");
+                Set(R, "ER min1", $"{L("SMV")}{R}*{L("QCOut")}{R}");
+
+                // a line's own numbers are on its first row: they add up every style of the line (same Line name)
+                var lineRange = $"${L("Line")}$2:${L("Line")}${table.Rows.Count + 1}";
+                // MO / helper sit on a line's first row only: the other rows of the line take them from the line's rows
+                string First(string col) => $"SUMPRODUCT(MAX(({lineRange}={L("Line")}{R})*${L(col)}$2:${L(col)}${table.Rows.Count + 1}))";
+                // (when the sheet cannot show where a style row's own MO came from, the number stays a value instead)
+                decimal Num(string col, HourlyReportRow x) => x.Cells[cols.IndexOf(col)] is null ? 0m : Convert.ToDecimal(x.Cells[cols.IndexOf(col)]);
+                var sameLine = table.Rows.Where(x => x.Kind is "data" or "pouch" && Equals(x.Cells[0], rw.Cells[0])).ToList();
+                var lineMo = sameLine.Max(x => Num("MO", x));
+                var lineOps = sameLine.Max(x => Num("Present MO", x)) + sameLine.Max(x => Num("Present Helper", x));
+                var predS = lineMo > 0 ? Math.Round(Num("Sewing SMV", rw) / lineMo, 2) : 0m;
+                var predT = lineOps > 0 ? Math.Round(Num("SMV", rw) / lineOps, 2) : 0m;
+                if (Math.Abs(predS - Num("S.Tack", rw)) <= 0.011m)
+                    Set(R, "S.Tack", $"IF({First("MO")}>0,ROUND({L("Sewing SMV")}{R}/{First("MO")},2),0)");
+                if (Math.Abs(predT - Num("Tack", rw)) <= 0.011m)
+                    Set(R, "Tack", $"IF({First("Present MO")}+{First("Present Helper")}>0,ROUND({L("SMV")}{R}/({First("Present MO")}+{First("Present Helper")}),2),0)");
+                if (Has(rw, "Present MO")) Set(R, "Present MO", $"{L("MO")}{R}");
+                if (Has(rw, "AV.Hr")) Set(R, "AV.Hr", $"ROUND(({L("Present MO")}{R}+{L("Present Helper")}{R})*{table.WorkingHours},2)");
+                if (Has(rw, "ALL min")) Set(R, "ALL min", $"({L("Present MO")}{R}+{L("Present Helper")}{R})*{L("LineActiveHours")}{R}*{ct}");
+                if (Has(rw, "EFF"))
+                    Set(R, "EFF", $"IF({L("AV.Hr")}{R}>0,ROUND(SUMIF({lineRange},{L("Line")}{R},${L("FOC.Hr")}$2:${L("FOC.Hr")}${table.Rows.Count + 1})/{L("AV.Hr")}{R}*100,2),0)");
+                if (Has(rw, "Eff%(LINE OUT)"))
+                    Set(R, "Eff%(LINE OUT)", $"IF({L("ALL min")}{R}>0,ROUND(SUMIF({lineRange},{L("Line")}{R},${L("ER min")}$2:${L("ER min")}${table.Rows.Count + 1})/{L("ALL min")}{R}*100,2),0)");
+                if (Has(rw, "Eff%(QC OUT)"))
+                    Set(R, "Eff%(QC OUT)", $"IF({L("ALL min")}{R}>0,ROUND(SUMIF({lineRange},{L("Line")}{R},${L("ER min1")}$2:${L("ER min1")}${table.Rows.Count + 1})/{L("ALL min")}{R}*100,2),0)");
+            }
+            else if (rw.Kind is "ttl" or "grand")
+            {
+                string[] sumCols = { "ER min", "ER min1", "FOC.Hr", "ALL min", "AV.Hr", "LineOut", "Forecast", "Present MO", "Present Helper" };
+                var allCols = sumCols.Concat(Enumerable.Range(1, table.WorkingHours).Select(h => "Hour " + h)).ToList();
+                if (rw.Kind == "grand")
+                {
+                    foreach (var c in allCols)
+                        if (rw.Cells[cols.IndexOf(c)] is not null)
+                            Set(R, c, $"{L(c)}{lineTtlIdx + 2}+{L(c)}{cpuTtlIdx + 2}");
+                }
+                else
+                {
+                    var (a, b) = i == lineTtlIdx ? (dataFirst, dataLast) : (pouchFirst, pouchLast);
+                    if (b >= a)
+                        foreach (var c in allCols)
+                            if (rw.Cells[cols.IndexOf(c)] is not null) Set(R, c, $"SUM({L(c)}{a}:{L(c)}{b})");
+                }
+                if (Has(rw, "Eff%(LINE OUT)")) Set(R, "Eff%(LINE OUT)", $"IF({L("ALL min")}{R}>0,ROUND({L("ER min")}{R}/{L("ALL min")}{R}*100,2),0)");
+                if (Has(rw, "Eff%(QC OUT)")) Set(R, "Eff%(QC OUT)", $"IF({L("ALL min")}{R}>0,ROUND({L("ER min1")}{R}/{L("ALL min")}{R}*100,2),0)");
+                if (Has(rw, "EFF")) Set(R, "EFF", $"IF({L("AV.Hr")}{R}>0,ROUND({L("FOC.Hr")}{R}/{L("AV.Hr")}{R}*100,2),0)");
+                if (Has(rw, "PTP")) Set(R, "PTP", $"IF({L("Forecast")}{R}>0,ROUND({L("LineOut")}{R}/{L("Forecast")}{R}*100,2),0)");
+                Set(R, "(+/-)", $"{L("LineOut")}{R}-{L("Forecast")}{R}");
+            }
+        }
     }
 
     // Sheet 2: a management summary of the same numbers (nothing is calculated again: it reads the rows above).

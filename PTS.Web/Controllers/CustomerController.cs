@@ -55,6 +55,7 @@ public class CustomerController : Controller
             return InvalidForm(model);
 
         await _service.CreateAsync(new Customer { CustomerName = model.CustomerName, CustomerType = model.CustomerType });
+        
         return Saved("Customer created.");
     }
 

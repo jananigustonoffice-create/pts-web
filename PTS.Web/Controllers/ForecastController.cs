@@ -1,8 +1,10 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.VisualBasic;
 using PTS.Web.Models;
 using PTS.Web.Services;
 using PTS.Web.ViewModels;
+using System.Drawing.Text;
 
 namespace PTS.Web.Controllers;
 
@@ -36,6 +38,7 @@ public class ForecastController : Controller
 
     private IActionResult FormView(ForecastEntryViewModel model) =>
         IsAjax ? PartialView("_EntryForm", model) : View("Entry", model);
+
 
     private IActionResult InvalidForm(ForecastEntryViewModel model)
     {

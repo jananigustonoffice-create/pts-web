@@ -55,6 +55,13 @@
         <button type="button" class="btn btn-pdf" data-pdf="download" title="Download the day as a PDF"><i class="fa-solid fa-file-pdf"></i> Download Plan</button>
         <button type="button" class="btn btn-pdf" data-pdf="share" title="Share the PDF"><i class="fa-solid fa-share-nodes"></i> Share</button>
     }
+    @if (canForecast && Model.Factories.Any(f => f.Cards.Any(c => c.Wip > 0)))
+    {
+        <form asp-controller="LineInRecord" asp-action="MoveAllWip" method="post" class="d-inline" onsubmit="return confirm('Move the WIP (plan - QC out) of all lines of @day.ToString("dd MMM yyyy") to the next production day? The finished quantity stays on this day.');">
+            <input type="hidden" name="date" value="@day.ToString("yyyy-MM-dd")" />
+            <button type="submit" class="btn btn-outline-primary" title="Move the unfinished quantity (WIP) of every line to the next day"><i class="fa-solid fa-calendar-plus"></i> Move all WIP to next day</button>
+        </form>
+    }
     @if ((await Access.CanAsync(User, "InputRecorder", ScreenRight.Edit)))
     {
         <a asp-controller="LineInRecord" asp-action="Entry" class="btn btn-primary @(Model.Factories.Any() ? "" : "ms-auto")" data-form-modal data-modal-size="xl"><i class="fa-solid fa-plus"></i> Add plan</a>
@@ -104,6 +111,7 @@ else
                 <div class="summary-tile"><div class="st-icon"><i class="fa-solid fa-boxes-stacked"></i></div><div><div class="st-value">@f.Cards.Sum(c => c.PlanQty).ToString("N0")</div><div class="st-label">Plan pieces</div></div></div>
                 <div class="summary-tile amber"><div class="st-icon"><i class="fa-solid fa-chart-line"></i></div><div><div class="st-value">@f.Cards.Sum(c => c.ForecastQty ?? 0).ToString("N0")</div><div class="st-label">Forecast pieces</div></div></div>
                 <div class="summary-tile green"><div class="st-icon"><i class="fa-solid fa-circle-check"></i></div><div><div class="st-value">@f.Cards.Sum(c => c.TotalQCOut).ToString("N0")</div><div class="st-label">Done (QC out)</div></div></div>
+                <div class="summary-tile wip-tile"><div class="st-icon"><i class="fa-solid fa-hourglass-half"></i></div><div><div class="st-value">@f.Cards.Sum(c => c.Wip).ToString("N0")</div><div class="st-label">WIP (plan - QC out)</div></div></div>
                 <div class="summary-tile teal"><div class="st-icon"><i class="fa-solid fa-diagram-project"></i></div><div><div class="st-value">@f.Cards.Select(c => c.LineNo).Distinct().Count()</div><div class="st-label">Lines</div></div></div>
             </div>
 
@@ -130,7 +138,7 @@ else
                                 <span class="rc-line"><i class="fa-solid fa-diagram-project"></i> @c.LineNo</span>
                                 <span class="rc-date">Style <b>@c.StyleCode</b></span>
                             </div>
-                            <div class="rc-total"><b>@c.PlanQty.ToString("N0")</b><span>plan pieces</span></div>
+                            <div class="rc-total"><b>@c.PlanQty.ToString("N0")</b><span>plan pieces</span><span class="wip-chip @(c.Wip > 0 ? "" : "zero")" title="Planned but not yet QC out">WIP @c.Wip.ToString("N0")</span></div>
                         </header>
 
                         <div class="rc-what">
@@ -167,7 +175,7 @@ else
 
                         <div class="rc-prog" title="Done (QC out) compared with the plan">
                             <div class="rc-bar"><i style="width:@(c.DonePercent)%"></i></div>
-                            <span><b>@c.TotalQCOut.ToString("N0")</b> of @c.PlanQty.ToString("N0") done (@(c.DonePercent)%)</span>
+                            <span><b>@c.TotalQCOut.ToString("N0")</b> of @c.PlanQty.ToString("N0") done (@(c.DonePercent)%) - <b class="wip-text">WIP @c.Wip.ToString("N0")</b></span>
                         </div>
 
                         <div class="prod-line @(c.HasLineDetails ? "" : "empty")">

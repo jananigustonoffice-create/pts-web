@@ -33,7 +33,7 @@ public static class Screens
         new("Style", "Styles", new[] { "Style" }),
         new("PurchaseOrder", "Purchase Orders", new[] { "PurchaseOrder" }),
         new("Reason", "Reasons", new[] { "Reason" }),
-        new("InputRecorder", "Input Recorder", new[] { "LineInRecord", "Production", "HourlyProduction", "Forecast", "ManufacturingOrder" }),
+        new("InputRecorder", "Input Recorder", new[] { "LineInRecord", "Production", "HourlyProduction", "QcScan", "Forecast", "ManufacturingOrder" }),
         new("HourlyReport", "Hourly Tracking report", new[] { "HourlyReport" }),
         new("Report", "Defect Report", new[] { "Report" }),
         new("IERecord", "IE Records", new[] { "IERecord" }),

@@ -803,6 +803,59 @@ namespace PTS.Web.Migrations
                     b.ToTable("PurchaseOrderSizes");
                 });
 
+            modelBuilder.Entity("PTS.Web.Models.QcScan", b =>
+                {
+                    b.Property<int>("QcScanId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("QcScanId"));
+
+                    b.Property<string>("ColorCode")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("FactoryId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Hour")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LineNo")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("PurchaseOrderId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ScanCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("ScannedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ScannedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("StyleId")
+                        .HasColumnType("int");
+
+                    b.HasKey("QcScanId");
+
+                    b.HasIndex("PurchaseOrderId", "ScanCode")
+                        .IsUnique()
+                        .HasFilter("[ScanCode] IS NOT NULL");
+
+                    b.HasIndex("FactoryId", "LineNo", "ScannedAt");
+
+                    b.ToTable("QcScans");
+                });
+
             modelBuilder.Entity("PTS.Web.Models.Style", b =>
                 {
                     b.Property<int>("StyleId")
@@ -1161,6 +1214,25 @@ namespace PTS.Web.Migrations
                         .HasForeignKey("PurchaseOrderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("PurchaseOrder");
+                });
+
+            modelBuilder.Entity("PTS.Web.Models.QcScan", b =>
+                {
+                    b.HasOne("PTS.Web.Models.Factory", "Factory")
+                        .WithMany()
+                        .HasForeignKey("FactoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PTS.Web.Models.PurchaseOrder", "PurchaseOrder")
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Factory");
 
                     b.Navigation("PurchaseOrder");
                 });

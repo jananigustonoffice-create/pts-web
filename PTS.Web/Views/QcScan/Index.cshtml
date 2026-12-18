@@ -1,0 +1,138 @@
+@{
+    ViewData["Title"] = "QC Scan";
+    var factories = (List<PTS.Web.ViewModels.FactoryOption>)ViewBag.Factories;
+}
+
+<div class="container" style="max-width:560px">
+    <h4 class="mb-3">QC Scan <small class="text-muted">- QC-Out counted by the system</small></h4>
+
+    <div class="row g-2 mb-2">
+        <div class="col-6"><select id="factory" class="form-select"><option value="">Factory</option>
+            @foreach (var f in factories) { <option value="@f.FactoryId" data-lines="@string.Join("|", f.Lines)">@f.FactoryName</option> }
+        </select></div>
+        <div class="col-6"><select id="line" class="form-select"><option value="">Line</option></select></div>
+        <div class="col-8"><select id="po" class="form-select"><option value="">PO</option></select></div>
+        <div class="col-4"><input id="hour" type="number" min="1" class="form-control" placeholder="Hour (auto)"></div>
+    </div>
+
+    <div class="text-center my-3">
+        <video id="cam" playsinline muted style="width:100%;max-height:260px;background:#000;border-radius:8px;display:none"></video>
+        <button id="camBtn" class="btn btn-outline-primary mt-2">Start camera scan</button>
+    </div>
+
+    <div class="input-group mb-3">
+        <input id="code" class="form-control" placeholder="Scan / type ticket code, then Enter" autocomplete="off">
+        <input id="qty" type="number" min="1" value="1" class="form-control" style="max-width:80px">
+        <button id="addBtn" class="btn btn-success">Count</button>
+    </div>
+
+    <div class="d-flex gap-2 mb-3">
+        <button class="btn btn-lg btn-success flex-fill" data-tap="1">+1</button>
+        <button class="btn btn-lg btn-success flex-fill" data-tap="5">+5</button>
+        <button class="btn btn-lg btn-success flex-fill" data-tap="10">+10</button>
+        <button id="undoBtn" class="btn btn-lg btn-outline-danger">Undo</button>
+    </div>
+
+    <div id="msg" class="alert alert-secondary py-2">Choose factory, line and PO.</div>
+    <div class="row text-center">
+        <div class="col"><div class="fs-3 fw-bold" id="hourTotal">-</div><div class="small text-muted">This hour</div></div>
+        <div class="col"><div class="fs-3 fw-bold" id="dayTotal">-</div><div class="small text-muted">Today</div></div>
+        <div class="col"><div class="fs-3 fw-bold" id="lineIn">-</div><div class="small text-muted">Line-In</div></div>
+    </div>
+    <div class="small text-muted mt-2" id="queueInfo"></div>
+</div>
+
+@section Scripts {
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const today = new Date().toISOString().slice(0, 10);
+  const QKEY = 'qcscan-queue';
+  let queue = JSON.parse(localStorage.getItem(QKEY) || '[]');
+
+  const say = (t, ok) => { $('msg').className = 'alert py-2 alert-' + (ok === undefined ? 'secondary' : ok ? 'success' : 'danger'); $('msg').textContent = t; };
+  const saveQ = () => { localStorage.setItem(QKEY, JSON.stringify(queue)); $('queueInfo').textContent = queue.length ? queue.length + ' scan(s) waiting to sync' : ''; };
+  const sel = () => ({ factoryId: +$('factory').value, lineNo: $('line').value, purchaseOrderId: +$('po').value, hour: $('hour').value ? +$('hour').value : null });
+  const ready = () => { const s = sel(); return s.factoryId && s.lineNo && s.purchaseOrderId; };
+
+  const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+
+  function show(r) {
+    if (r.hourTotal !== undefined) $('hourTotal').textContent = r.hourTotal;
+    if (r.dayTotal) $('dayTotal').textContent = r.dayTotal;
+    if (r.lineInTotal) $('lineIn').textContent = r.lineInTotal;
+  }
+
+  async function flush() {
+    while (queue.length) {
+      try {
+        const r = await post('/QcScan/Scan', queue[0]);
+        queue.shift(); saveQ();
+        if (!r.success) say('Queued scan rejected: ' + r.error, false);
+      } catch { return; }          // still offline - keep the rest
+    }
+  }
+
+  async function count(qty, code) {
+    if (!ready()) return say('Choose factory, line and PO first.', false);
+    const body = { ...sel(), quantity: qty, scanCode: code || null };
+    try {
+      const r = await post('/QcScan/Scan', body);
+      if (r.success) { say('Counted +' + qty + (code ? ' (' + code + ')' : '') + ' in hour ' + r.hour, true); show(r); navigator.vibrate?.(60); }
+      else { say(r.error, false); navigator.vibrate?.([100, 60, 100]); }
+    } catch {
+      queue.push(body); saveQ(); say('Offline - saved on this phone, will sync automatically.', false);
+    }
+  }
+
+  $('factory').addEventListener('change', e => {
+    const lines = (e.target.selectedOptions[0].dataset.lines || '').split('|').filter(Boolean);
+    $('line').innerHTML = '<option value="">Line</option>' + lines.map(l => `<option>${l}</option>`).join('');
+    $('po').innerHTML = '<option value="">PO</option>';
+  });
+  $('line').addEventListener('change', async () => {
+    $('po').innerHTML = '<option value="">PO</option>';
+    if (!$('line').value) return;
+    const list = await (await fetch(`/HourlyProduction/PurchaseOrders?factoryId=${$('factory').value}&lineNo=${encodeURIComponent($('line').value)}&date=${today}`)).json();
+    $('po').innerHTML = '<option value="">PO</option>' + list.map(p => `<option value="${p.purchaseOrderId}">${p.poNumber} - ${p.styleCode} ${p.colorCode}</option>`).join('');
+  });
+
+  document.querySelectorAll('[data-tap]').forEach(b => b.addEventListener('click', () => count(+b.dataset.tap)));
+  $('addBtn').addEventListener('click', () => { const c = $('code').value.trim(); if (c) count(+$('qty').value || 1, c); $('code').value = ''; $('code').focus(); });
+  $('code').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('addBtn').click(); } });   // handheld scanners send Enter
+  $('undoBtn').addEventListener('click', async () => {
+    if (!ready()) return;
+    const r = await post('/QcScan/Undo', sel());
+    r.success ? (say('Last scan undone.', true), show(r)) : say(r.error, false);
+  });
+
+  // camera scan (Chrome / Android BarcodeDetector); other browsers use the text box or a handheld scanner
+  $('camBtn').addEventListener('click', async () => {
+    if (!('BarcodeDetector' in window)) return say('This browser has no camera QR support - use the text box or a scanner.', false);
+    const video = $('cam'); const det = new BarcodeDetector({ formats: ['qr_code', 'code_128'] });
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    video.style.display = 'block'; await video.play();
+    let last = '', lastAt = 0;
+    const tick = async () => {
+      const codes = await det.detect(video).catch(() => []);
+      if (codes[0] && (codes[0].rawValue !== last || Date.now() - lastAt > 3000)) { last = codes[0].rawValue; lastAt = Date.now(); await count(1, last); }
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+
+  // deep link from a line's permanent QR: /QcScan?factoryId=1&line=L3 preselects factory + line (+ PO when only one)
+  (async () => {
+    const q = new URLSearchParams(location.search);
+    if (!q.get('factoryId')) return;
+    $('factory').value = q.get('factoryId'); $('factory').dispatchEvent(new Event('change'));
+    if (!q.get('line')) return;
+    $('line').value = q.get('line'); $('line').dispatchEvent(new Event('change'));
+    await new Promise(r => setTimeout(r, 600));
+    if ($('po').options.length === 2) { $('po').selectedIndex = 1; say('Line ready - scan or tap to count.', true); }
+  })();
+
+  window.addEventListener('online', flush); saveQ(); flush();
+})();
+</script>
+}

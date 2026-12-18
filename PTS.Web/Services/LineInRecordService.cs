@@ -152,16 +152,18 @@ public class LineInRecordService
     // A plan has no size split: its quantity is kept as a single row with this code.
     public const string TotalSizeCode = "ALL";
 
-    public async Task<LineInContextDto> GetContextAsync(int purchaseOrderId, string lineNo, int? excludeRecordId)
+    public async Task<LineInContextDto> GetContextAsync(int purchaseOrderId, string lineNo, int? excludeRecordId, int? factoryId = null, DateTime? date = null)
     {
         var po = await _db.PurchaseOrders.Include(p => p.Sizes).FirstOrDefaultAsync(p => p.PurchaseOrderId == purchaseOrderId);
         if (po is null) return new LineInContextDto();
 
-        var usedQuery = _db.LineInRecordSizes
-            .Where(s => s.LineInRecord.PurchaseOrderId == purchaseOrderId
-                && !s.LineInRecord.LineNo.Contains("POUCH") && !s.LineInRecord.LineNo.Contains("COMPONENT"));
-        if (excludeRecordId.HasValue)
-            usedQuery = usedQuery.Where(s => s.LineInRecordId != excludeRecordId.Value);
+        // Balance is based on ACTUAL usage (QC out), not on what was planned: a plan that never ran does not use up the PO.
+        // A POUCH/COMPONENT line is counted on its own (like its card); a normal line leaves those out.
+        var special = IsSpecialLine(lineNo);
+        var actualUsed = await _db.HourlyProductions
+            .Where(h => h.PurchaseOrderId == purchaseOrderId
+                && (h.LineNo.Contains("POUCH") || h.LineNo.Contains("COMPONENT")) == special)
+            .SumAsync(h => h.QCOut);
 
         var own = 0;
         if (excludeRecordId.HasValue)
@@ -169,11 +171,31 @@ public class LineInRecordService
                 .Where(s => s.LineInRecordId == excludeRecordId.Value && s.LineInRecord.PurchaseOrderId == purchaseOrderId)
                 .SumAsync(s => s.Quantity);
 
+        // WIP is the same as on the line's card: this factory / line / style on this day, plan minus QC out (all POs of the line)
+        var wip = 0;
+        if (factoryId.HasValue && date.HasValue)
+        {
+            var day = date.Value.Date;
+            var planned = await _db.LineInRecordSizes
+                .Where(s => s.LineInRecord.FactoryId == factoryId.Value && s.LineInRecord.LineNo == lineNo
+                    && s.LineInRecord.StyleId == po.StyleId && s.LineInRecord.RecordedDate.Date == day)
+                .SumAsync(s => s.Quantity);
+            var done = await _db.HourlyProductions
+                .Where(h => h.FactoryId == factoryId.Value && h.LineNo == lineNo && h.StyleId == po.StyleId && h.RecordedDate.Date == day)
+                .SumAsync(h => h.QCOut);
+            wip = Math.Max(0, planned - done);
+        }
+
         return new LineInContextDto
         {
+            LineWip = wip,
             IsSpecialLine = IsSpecialLine(lineNo),
             PoQty = po.Sizes.Count > 0 ? po.Sizes.Sum(s => s.FinalQty) : po.Quantity,
-            UsedQty = await usedQuery.SumAsync(s => s.Quantity),
+            UsedQty = actualUsed,
+            PlannedQty = await _db.LineInRecordSizes
+                .Where(s => s.LineInRecord.PurchaseOrderId == purchaseOrderId
+                    && (s.LineInRecord.LineNo.Contains("POUCH") || s.LineInRecord.LineNo.Contains("COMPONENT")) == special)
+                .SumAsync(s => s.Quantity),
             OwnQty = own
         };
     }
@@ -211,7 +233,7 @@ public class LineInRecordService
         if (!IsSpecialLine(model.LineNo))
         {
             var context = await GetContextAsync(model.PurchaseOrderId, model.LineNo, model.LineInRecordId == 0 ? null : model.LineInRecordId);
-            var available = context.PoQty - context.UsedQty + freed;
+            var available = context.PoQty - context.UsedQty;
             if (model.Qty > available)
                 return new LineInSaveResult { Success = false, Error = $"Quantity {model.Qty} exceeds available PO balance of {available}." };
         }
@@ -258,6 +280,74 @@ public class LineInRecordService
 
         await _db.SaveChangesAsync();
         return new LineInSaveResult { Success = true };
+    }
+
+    // Moves everything not finished (WIP = plan - QC out) of one day to the next production day, for every line at once.
+    // Same rule as "Move to next day" on a single record: only the unfinished quantity moves, the finished part stays.
+    public async Task<(int Lines, int Pieces, DateTime Target)> MoveWipToNextDayAsync(DateTime day, int? factoryId)
+    {
+        day = day.Date;
+        var target = day.AddDays(1) > DateTime.Today ? day.AddDays(1) : DateTime.Today;
+
+        var records = await _db.LineInRecords.Include(r => r.Sizes)
+            .Where(r => r.RecordedDate.Date == day && (factoryId == null || r.FactoryId == factoryId))
+            .ToListAsync();
+        var done = (await _db.HourlyProductions.Where(h => h.RecordedDate.Date == day).ToListAsync())
+            .GroupBy(h => (h.FactoryId, h.LineNo, h.PurchaseOrderId))
+            .ToDictionary(g => g.Key, g => g.Sum(h => h.QCOut));
+
+        int lines = 0, pieces = 0;
+        foreach (var grp in records.GroupBy(r => (r.FactoryId, r.LineNo, r.PurchaseOrderId)))
+        {
+            var planned = grp.Sum(r => r.Sizes.Sum(s => s.Quantity));
+            var wip = Math.Max(0, planned - (done.TryGetValue(grp.Key, out var d) ? d : 0));
+            if (wip <= 0) continue;
+
+            var first = grp.First();
+            var moved = wip;
+            // take it off the latest records first
+            foreach (var rec in grp.OrderByDescending(r => r.LineInRecordId))
+            {
+                if (wip <= 0) break;
+                foreach (var size in rec.Sizes.ToList())
+                {
+                    var take = Math.Min(wip, size.Quantity);
+                    size.Quantity -= take;
+                    wip -= take;
+                }
+                var empty = rec.Sizes.Where(s => s.Quantity <= 0).ToList();
+                _db.LineInRecordSizes.RemoveRange(empty);
+                if (empty.Count == rec.Sizes.Count) _db.LineInRecords.Remove(rec);
+            }
+
+            // add to the same line / PO on the next day if it is already planned there, otherwise start a new record
+            var existing = await _db.LineInRecords.Include(r => r.Sizes).FirstOrDefaultAsync(r =>
+                r.FactoryId == first.FactoryId && r.LineNo == first.LineNo && r.PurchaseOrderId == first.PurchaseOrderId && r.RecordedDate.Date == target);
+            if (existing is not null)
+            {
+                var row = existing.Sizes.FirstOrDefault(s => s.SizeCode == TotalSizeCode);
+                if (row is not null) row.Quantity += moved;
+                else existing.Sizes.Add(new LineInRecordSize { SizeCode = TotalSizeCode, Quantity = moved });
+            }
+            else
+            {
+                _db.LineInRecords.Add(new LineInRecord
+                {
+                    PurchaseOrderId = first.PurchaseOrderId,
+                    StyleId = first.StyleId,
+                    FactoryId = first.FactoryId,
+                    LineNo = first.LineNo,
+                    ColorCode = first.ColorCode,
+                    RecordedDate = target,
+                    CreatedBy = first.CreatedBy,
+                    Sizes = { new LineInRecordSize { SizeCode = TotalSizeCode, Quantity = moved } }
+                });
+            }
+            lines++; pieces += moved;
+        }
+
+        if (pieces > 0) await _db.SaveChangesAsync();
+        return (lines, pieces, target);
     }
 
     public async Task<LineInRecord?> GetForEditAsync(int id)

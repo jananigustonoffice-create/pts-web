@@ -268,7 +268,7 @@ public class PurchaseOrderService
             StyleColor? styleColor = null;
             if (colorCode.Length > 0)
             {
-                styleColor = style.Colors.FirstOrDefault(c => c.ColorCode == colorCode);
+                styleColor = style.Colors.FirstOrDefault(c => string.Equals(c.ColorCode?.Trim(), colorCode, StringComparison.OrdinalIgnoreCase));
                 if (styleColor is null)
                 {
                     styleColor = new StyleColor { ColorCode = colorCode, ModifiedDate = DateTime.UtcNow, Sizes = new List<StyleColorSize>() };
@@ -276,9 +276,10 @@ public class PurchaseOrderService
                     result.NewColors++;
                 }
 
-                foreach (var size in kvp.Value.Sizes.Select(s => s.Size).Distinct())
+                // the database ignores capitals and spaces in a size code ("OneSize" = "ONESIZE"), so compare the same way here
+                foreach (var size in kvp.Value.Sizes.Select(s => s.Size.Trim()).Distinct(StringComparer.OrdinalIgnoreCase))
                 {
-                    if (styleColor.Sizes.All(z => z.SizeCode != size))
+                    if (!styleColor.Sizes.Any(z => string.Equals(z.SizeCode?.Trim(), size, StringComparison.OrdinalIgnoreCase)))
                         styleColor.Sizes.Add(new StyleColorSize { SizeCode = size, SortOrder = SizeSorter.SortOrderFor(size) });
                 }
             }
